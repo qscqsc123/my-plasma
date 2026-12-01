@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dock 设置的类型和默认值；用户修改后的值保存在对应小组件实例里。 -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+  <kcfgfile name=""/>
+
+  <group name="General">
+    <entry name="showOnlyCurrentScreen" type="Bool">
+      <label>Whether to show only window tasks that are on the same screen as the widget.</label>
+      <default>false</default>
+    </entry>
+    <entry name="showOnlyCurrentDesktop" type="Bool">
+      <label>Whether to only show tasks that are on the current virtual desktop.</label>
+      <default>true</default>
+    </entry>
+    <entry name="showOnlyCurrentActivity" type="Bool">
+      <label>Whether to show only tasks that are on the current activity.</label>
+      <default>true</default>
+    </entry>
+    <entry name="showOnlyMinimized" type="Bool">
+      <label>Whether to show only window tasks that are minmized.</label>
+      <default>false</default>
+    </entry>
+    <entry name="unhideOnAttention" type="Bool">
+      <label>Whether to unhide if a window wants attention.</label>
+      <default>true</default>
+    </entry>
+    <entry name="groupingStrategy" type="Enum">
+      <label>How tasks are grouped: 0 = Do Not Group, 1 = By Program Name</label>
+      <default>1</default>
+    </entry>
+    <entry name="groupedTaskVisualization" type="Enum">
+      <label>What happens when clicking on a grouped task: 0 = cycle through grouped tasks, 1 = try to show tooltips, 2 = try to show present Windows effect, 3 = show textual list (AKA group dialog)</label>
+      <default>0</default>
+    </entry>
+    <entry name="groupPopups" type="Bool">
+      <label>Whether groups are to be reduced to a single task button and expand into a popup or task buttons are grouped on the widget itself.</label>
+      <default>true</default>
+    </entry>
+    <entry name="onlyGroupWhenFull" type="Bool">
+      <label>Whether to group always or only when the widget runs out of space to show additional task buttons comfortably.</label>
+      <default>true</default>
+    </entry>
+    <entry name="groupingAppIdBlacklist" type="StringList">
+      <label>The id's (usually .desktop file names) of applications that should not have their tasks grouped.</label>
+      <default></default>
+    </entry>
+    <entry name="groupingLauncherUrlBlacklist" type="StringList">
+      <label>The launcher URLs (usually .desktop file or executable URLs) of applications that should not have their tasks grouped.</label>
+      <default></default>
+    </entry>
+    <entry name="sortingStrategy" type="Int">
+      <label>Values from TaskManager::TasksModel::SortMode</label>
+      <default>1</default>
+    </entry>
+    <entry name="separateLaunchers" type="Bool">
+      <label>Whether launcher tasks are sorted separately at the left side of the widget or can be mixed with other tasks.</label>
+      <default>true</default>
+    </entry>
+    <entry name="hideLauncherOnStart" type="Bool">
+      <label>Whether launcher tasks should be hidden when their application is launched.</label>
+      <default>true</default>
+    </entry>
+    <entry name="maxStripes" type="Int">
+      <label>The maximum number of rows (in a horizontal-orientation containment, i.e. panel) or columns (in a vertical-orientation containment) to layout task buttons in.</label>
+      <default>1</default>
+      <min>1</min>
+    </entry>
+    <entry name="forceStripes" type="Bool">
+      <label>Whether to try and always layout task buttons in as many rows/columns as set via maxStripes.</label>
+      <default>false</default>
+    </entry>
+    <entry name="showToolTips" type="Bool">
+      <label>Whether to show tooltips when hovering task buttons.</label>
+      <default>true</default>
+    </entry>
+    <entry name="taskMaxWidth" type="Enum">
+      <label>Tune the max width of task items.</label>
+      <choices>
+        <choice name="Narrow"/>
+        <choice name="Medium"/>
+        <choice name="Wide"/>
+      </choices>
+      <default>1</default>
+    </entry>
+    <entry name="wheelEnabled" type="Enum">
+      <label>Whether using the mouse wheel with the mouse pointer above the widget should switch between tasks.</label>
+      <choices>
+        <choice name="None"/>
+        <choice name="AllTask"/>
+        <choice name="TaskOnly"/>
+        <choice name="AdjustVolume"/>
+      </choices>
+      <default>0</default>
+    </entry>
+    <entry name="wheelSkipMinimized" type="Bool">
+      <label>Whether to skip minimized tasks when switching between them using the mouse wheel.</label>
+      <default>true</default>
+    </entry>
+    <entry name="highlightWindows" type="Bool">
+      <label>Whether to request the window manager highlight windows when hovering corresponding task tooltips.</label>
+      <default>false</default>
+    </entry>
+    <entry name="launchers" type="StringList">
+      <label>The list of launcher tasks on the widget. Usually .desktop file or executable URLs. Special URLs such as preferred://browser that expand to default applications are supported.</label>
+      <!-- 当前桌面的固定项从左到右；新实例使用此顺序，已有实例保留自己的排序。 -->
+      <default>applications:systemsettings.desktop,preferred://filemanager,applications:wechat.desktop,applications:qq.desktop,preferred://browser,applications:vscode-agents.desktop,applications:com.microsoft.VSCode.desktop,applications:steam.desktop</default>
+    </entry>
+    <entry name="middleClickAction" type="Enum">
+      <label>What to do on middle-mouse click on a task button.</label>
+      <choices>
+            <choice name="None"/>
+            <choice name="Close"/>
+            <choice name="NewInstance"/>
+            <choice name="ToggleMinimized"/>
+            <choice name="ToggleGrouping"/>
+            <choice name="BringToCurrentDesktop"/>
+      </choices>
+      <default>2</default>
+    </entry>
+    <entry name="indicateAudioStreams" type="Bool">
+      <label>Whether to indicate applications that are playing audio.</label>
+      <default>true</default>
+    </entry>
+    <entry name="interactiveMute" type="Bool">
+      <label>Whether to mute applications that are playing audio using audio indicators.</label>
+      <default>true</default>
+    </entry>
+    <entry name="tooltipControls" type="Bool">
+      <label>Whether to show media and volume controls in the tooltip.</label>
+      <default>true</default>
+    </entry>
+    <entry name="fill" type="Bool">
+      <label>Whether task manager should occupy all available space.</label>
+      <default>true</default>
+    </entry>
+    <entry name="taskHoverEffect" type="Bool">
+      <label>Whether task buttons should change in appearance when the mouse pointer is above them.</label>
+      <default>true</default>
+    </entry>
+    <entry name="maxTextLines" type="Int">
+      <label>The maximum number of text lines to show in a task button. 0 means no limit.</label>
+      <default>0</default>
+    </entry>
+    <entry name="minimizeActiveTaskOnClick" type="Bool">
+      <label>Whether to minimize the currently-active task when clicked. If false, clicking on the currently-active task will do nothing.</label>
+      <default>true</default>
+    </entry>
+    <entry name="reverseMode" type="Bool">
+      <label>Whether to grow the tasks in according to system configuration or opposite to system configuration.</label>
+      <default>false</default>
+    </entry>
+    <entry name="iconSpacing" type="Int">
+      <label>Spacing between icons in pixels.</label>
+      <default>2</default>
+    </entry>
+    <entry name="iconSize" type="Int">
+      <label>Base size for icons in the dock.</label>
+      <default>44</default>
+    </entry>
+    <entry name="horizontalPadding" type="Int">
+      <label>Horizontal padding of the dock container in pixels.</label>
+      <default>10</default>
+    </entry>
+    <entry name="verticalPadding" type="Int">
+      <label>Additional vertical padding above the 4 pixel base padding.</label>
+      <default>2</default>
+    </entry>
+    <entry name="elevation" type="Int">
+      <label>Elevation offset of the dock from the screen edge in pixels.</label>
+      <default>8</default>
+    </entry>
+    <entry name="autoAdjustPanelThickness" type="Bool">
+      <label>Automatically set the panel thickness to fit the dock and elevation.</label>
+      <default>true</default>
+    </entry>
+    <entry name="containerBackgroundType" type="Enum">
+      <label>Container background type: 0 = Solid, 1 = Transparent, 2 = Translucent, 3 = SystemBlur, 4 = LiquidGlass</label>
+      <choices>
+        <choice name="Solid"/>
+        <choice name="Transparent"/>
+        <choice name="Translucent"/>
+        <choice name="SystemBlur"/>
+        <choice name="LiquidGlass"/>
+      </choices>
+      <default>4</default>
+    </entry>
+    <entry name="containerBackgroundColor" type="Color">
+      <label>Background color for the dock container.</label>
+      <default>#ffffff</default>
+    </entry>
+    <entry name="containerBorderWidth" type="Int">
+      <label>Border width of the dock container in pixels (0 for no border).</label>
+      <default>1</default>
+      <min>0</min>
+      <max>10</max>
+    </entry>
+    <entry name="containerBorderColor" type="Color">
+      <label>Border color of the dock container.</label>
+      <default>#ffffff</default>
+    </entry>
+    <entry name="runningIndicatorColor" type="Color">
+      <label>Color of the running application indicator.</label>
+      <default>#2689c7</default>
+    </entry>
+    <entry name="dockSeparatorApps" type="StringList">
+      <label>Application identifiers with a separator before their dock icon.</label>
+      <default></default>
+    </entry>
+    <entry name="dockSeparatorAfterApps" type="Bool">
+      <label>Show a separator between the last app and the following panel widgets.</label>
+      <default>false</default>
+    </entry>
+    <entry name="dockWidgetPositions" type="String">
+      <default>[]</default>
+    </entry>
+    <entry name="dockWidgetSeparators" type="StringList">
+      <default></default>
+    </entry>
+    <entry name="dockWidgetSeparatorsAfter" type="StringList">
+      <label>Widget identifiers with a separator after their dock icon.</label>
+      <default></default>
+    </entry>
+    <entry name="dockSeparatorColor" type="Color">
+      <label>Color of manually placed dock separators.</label>
+      <default>#808080</default>
+    </entry>
+    <entry name="showUnpinnedApps" type="Bool">
+      <label>Show running applications that are not pinned to the dock.</label>
+      <default>false</default>
+    </entry>
+    <entry name="blurOpacity" type="Double">
+      <label>Opacity / translucency of the dock container background.</label>
+      <default>0.35</default>
+      <min>0.05</min>
+      <max>1.0</max>
+    </entry>
+    <entry name="blurSaturation" type="Double">
+      <label>Color saturation / vibrancy behind the blurred dock.</label>
+      <default>1.3</default>
+      <min>0.0</min>
+      <max>2.0</max>
+    </entry>
+    <entry name="blurContrast" type="Double">
+      <label>Contrast of the background behind the blurred dock.</label>
+      <default>1.0</default>
+      <min>0.5</min>
+      <max>1.5</max>
+    </entry>
+    <entry name="blurBrightness" type="Double">
+      <label>Brightness / intensity of the background behind the blurred dock.</label>
+      <default>1.0</default>
+      <min>0.5</min>
+      <max>1.5</max>
+    </entry>
+    <entry name="zoomEnabled" type="Bool">
+      <label>Enable magnification zoom when hovering over icons.</label>
+      <default>true</default>
+    </entry>
+    <entry name="zoomMultiplier" type="Double">
+      <label>Zoom scale multiplier on hover (e.g. 1.5 = 1.5x).</label>
+      <default>1.5</default>
+      <min>1.0</min>
+      <max>3.5</max>
+    </entry>
+    <entry name="zoomBlastRadius" type="Int">
+      <label>Number of neighboring icons affected by hover magnification on each side.</label>
+      <default>2</default>
+      <min>1</min>
+      <max>4</max>
+    </entry>
+    <entry name="hoverElevation" type="Int">
+      <label>Elevation lift in pixels for magnified icons on hover.</label>
+      <default>12</default>
+      <min>0</min>
+      <max>32</max>
+    </entry>
+    <entry name="zoomAnimationType" type="Enum">
+      <label>Animation type for magnification: 0 = Spring, 1 = Smooth</label>
+      <choices>
+        <choice name="Spring"/>
+        <choice name="Smooth"/>
+      </choices>
+      <default>0</default>
+    </entry>
+  </group>
+
+</kcfg>
+

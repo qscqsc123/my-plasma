@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.plasma_desktop.panelstyle",
+        "Name": "Plasma Desktop Panel Style",
+        "Name[zh_CN]": "Plasma 原生面板样式",
+        "Description": "Rounded, translucent background for a native Plasma panel",
+        "Description[zh_CN]": "为 Plasma 原生面板调整圆角和背景透明度",
+        "Category": "Appearance",
+        "Icon": "preferences-desktop-theme",
+        "License": "GPL-2.0-or-later"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

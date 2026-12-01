@@ -1,0 +1,26 @@
+{
+    "apps": {
+        "wechat": {
+            "panelPaddingX": 24,
+            "tintSampleY": 13,
+            "fallbackBackground": "#dfdfdf"
+        },
+        "QQ": { "panelPaddingX": 18 },
+        "open-orpheus": {
+            "offset": { "x": 36, "y": 24 },
+            "panelPadding": 5,
+            "panelPaddingX": 11,
+            "tintSampleY": 32,
+            "fallbackBackground": "#f7f9fc"
+        }
+    },
+    "rules": [
+        {
+            "match": { "class": "com.microsoft.VSCode", "titleRegex": "^(智能体|Agents|Agent Sessions)$", "type": "normal" },
+            "offset": { "x": 5, "y": 15 },
+            "panelPadding": 6,
+            "panelPaddingX": 11,
+            "fallbackBackground": "#191a1b"
+        }
+    ]
+}

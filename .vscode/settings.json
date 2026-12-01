@@ -1,0 +1,8 @@
+{
+  "qt-qml.qmlls.customExePath": "/usr/lib/qt6/bin/qmlls",
+  "qt-qml.qmlls.additionalImportPaths": ["/usr/lib/qt6/qml"],
+  "qt-qml.qmlls.useNoCMakeCalls": true,
+  "cmake.sourceDirectory": ["${workspaceFolder}/kos-bridge", "${workspaceFolder}/kos-decoration"],
+  "cmake.buildDirectory": "${sourceDirectory}/.build",
+  "cmake.autoDetectSourceDirectory": false
+}

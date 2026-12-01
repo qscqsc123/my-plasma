@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.plasma_desktop.dockcontainment",
+        "Name": "plasma_desktop",
+        "Description": "Panel containment for the plasma_desktop dock and its widgets",
+        "Description[zh_CN]": "容纳 plasma_desktop 应用区和小组件的 Dock 面板",
+        "Icon": "preferences-desktop-plasma",
+        "License": "GPL-2.0-or-later"
+    },
+    "NoDisplay": true,
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-ContainmentType": "Panel",
+    "X-Plasma-RootPath": "org.kde.panel"
+}
