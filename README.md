@@ -9,7 +9,7 @@
 - **编译依赖**在 Arch Linux 上会先检查，缺少时会通过 `sudo pacman` 补装。其他发行版请先装对应的开发包。如果提供了自定义 CMake SDK 路径，脚本会使用该环境编译。
 - **Dock 和面板样式**有更新时，脚本会先停 Plasma Shell，备份布局再更新，最后自动恢复 Shell。顶栏和 Dock 会暂时消失。若 Shell 由其他方式启动，按提示先手动停止，再重跑脚本。
 - **两个 KOS 插件**先编译，再通过 `sudo` 安装。装完注销并重新登录，KWin 才会加载新版。初次安装请到系统设置启用 KOS Bridge 并选择 KOS 窗口装饰。
-- **只更新 KOS Bridge**：运行 `bash kos-bridge/install.sh`，然后注销并重新登录。已有的 [`window-buttons.json`](kos-bridge/window-buttons.json) 用户规则会保留，旧用户需要时可把项目里的新规则合进去。
+- **只更新 KOS Bridge**：运行 `bash kos-bridge/install.sh`，然后注销并重新登录。项目的应用覆盖规则已编入插件，已有手动调整和自定义规则仍有效。
 
 想自动创建默认顶栏和 Dock，再按[默认布局](#用项目的默认布局)使用 `init-desktop.sh`。
 
@@ -46,10 +46,12 @@ Dock 和面板样式不需要 `sudo`。两个 KOS 插件可以分别编译、安
 
 Konsave 能搬面板、Dock 图标顺序、托盘设置和用户目录下的小组件。它不会安装应用或系统级 KOS 插件。
 
-1. **旧机**：运行 `konsave -s my-plasma`、`konsave -e my-plasma`，把生成的 `.knsv` 复制过去。自定义 KOS 规则默认不导出，需要时另拷 `~/.config/kos/` 和 `~/.local/share/kos/window-buttons-rules.json`（如果存在）。
+1. **旧机**：运行 `konsave -s my-plasma`、`konsave -e my-plasma`，把生成的 `.knsv` 复制过去。微信、QQ、网易云音乐和 VS Code 智能体的默认按钮规则会随 Bridge 安装，不用另外迁移。
 2. **新机**：先装需要的应用；用到 KOS 时，在新机重新编译安装对应插件。未随归档导出的小组件也要另装，不用手动添加面板。导入前用 `konsave -s before-import` 和 `konsave -e before-import` 备份新机配置和用户组件。
 3. 运行 `konsave -i /路径/my-plasma.knsv` 导入，再用 `konsave -l` 查看名称。导入会覆盖同名用户资源，请只导入可信归档。
-4. 保持终端打开，运行 `systemctl --user stop plasma-plasmashell.service` 停止 Shell，再运行 `konsave -a my-plasma` 应用布局，最后注销并重新登录。没有这个服务时，按发行版的方法停止 Shell。另拷的 KOS 规则也放回对应位置。
+4. 保持终端打开，运行 `systemctl --user stop plasma-plasmashell.service` 停止 Shell，再运行 `konsave -a my-plasma` 应用布局，最后注销并重新登录。没有这个服务时，按发行版的方法停止 Shell。
+
+Konsave 按自己的配置清单导出。如果要带走自己改过的 KOS 按钮规则或窗口外观，再另拷 `~/.config/kos/`。用 Bridge 拖动过按钮位置的，再另拷 `~/.local/share/kos/window-buttons-rules.json`（如果存在）。
 
 显示器不同时，建议保存前从 Konsave 的配置清单去掉 `kwinoutputconfig.json`，在新机重新设定屏幕。用 Konsave 恢复后，不用再运行初始化脚本。
 
@@ -66,7 +68,7 @@ Konsave 能搬面板、Dock 图标顺序、托盘设置和用户目录下的小�
 
 初始化会打印备份路径，通常在 `~/.local/state/my-plasma/before-init.*`。保持终端打开，用 `systemctl --user stop plasma-plasmashell.service` 停止 Shell，把备份里的 `plasma-org.kde.plasma.desktop-appletsrc` 和 `plasmashellrc` **一起**复制回 `${XDG_CONFIG_HOME:-$HOME/.config}`。备份中原本没有的文件，应移除初始化生成的对应文件。最后用 `systemctl --user start plasma-plasmashell.service` 启动 Shell；没有这个服务时，按发行版的方法停止和启动 Shell。
 
-如果用过 `--with-kwin`（备份中 `window-appearance-managed` 为 `true`），还可以按相同方式恢复 `kwinrc` 和 `kos/window-buttons.json`，再重新登录。恢复只改配置，不卸载组件。
+如果用过 `--with-kwin`（备份中 `window-appearance-managed` 为 `true`），还可以按相同方式恢复 `kwinrc`，再重新登录。恢复只改配置，不卸载组件。
 
 ## 开发自检
 

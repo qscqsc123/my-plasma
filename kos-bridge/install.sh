@@ -57,10 +57,4 @@ if ! cmp -s -- "$staged" "$destination"; then
 else
     printf 'KOS Bridge 已是当前版本。\n'
 fi
-rules=${XDG_CONFIG_HOME:-$HOME/.config}/kos/window-buttons.json
-if [[ ! -e $rules && ! -L $rules ]]; then
-    install -Dm600 -- "$root/window-buttons.json" "$rules"
-else
-    printf '保留现有按钮规则：%s\n' "$rules"
-fi
 printf 'KOS Bridge 已安装。注销并重新登录后，在「系统设置 → 桌面特效」启用 KOS Bridge。\n'

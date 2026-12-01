@@ -20,21 +20,23 @@ bash install.sh
 
 已装旧版时，拿到新版源码后运行同一条命令。注销并重新登录后才会切换到新插件。
 
-脚本会放入微信、QQ、网易云音乐（Open Orpheus）和 VS Code 智能体窗口的覆盖设置。如果已经有 `~/.config/kos/window-buttons.json`，会保留原文件；需要更新时，把本目录 [`window-buttons.json`](window-buttons.json) 里对应的 `apps` 或 `rules` 条目合进去。智能体的规则按窗口标题匹配。只想编译时，运行 `bash install.sh --stage-only`。
+插件内置微信、QQ、网易云音乐（Open Orpheus）和 VS Code 智能体窗口的[覆盖规则](window-buttons.json)，新机安装后直接使用。已有的 `~/.config/kos/window-buttons.json` 仍可覆盖内置规则，供手动调整使用。只想编译时，运行 `bash install.sh --stage-only`。
 
 ## 只使用 Bridge
 
-Bridge 可以单独安装。默认的按钮覆盖跟随 KOS 窗口装饰；如果你继续用 Breeze 等其他装饰，只对需要的应用打开覆盖。例如，保留微信的覆盖宽度，在 `~/.config/kos/window-buttons.json` 的 `apps.wechat` 中合并下面两个设置：
+Bridge 可以单独安装。默认的按钮覆盖跟随 KOS 窗口装饰。如果你继续用 Breeze 等其他装饰，可以在 `~/.config/kos/window-buttons.json` 给指定应用打开覆盖。下例会沿用微信内置的覆盖宽度：
 
 ```json
-{ "panelPaddingX": 24, "drawOnDecoratedWindows": "always" }
+{ "apps": { "wechat": { "drawOnDecoratedWindows": "always" } } }
 ```
 
 不要把 `always` 加到 `default`，否则也可能覆盖其他窗口原本的按钮。改完重新登录，或在「桌面特效」关掉再启用 Bridge。
 
 ## 调整按钮位置
 
-已出现三色按钮、但没有盖全时，右键点覆盖区域进入调整：拖动可以改位置，拉边缘可以改大小，按 **Enter** 保存、**Esc** 取消。手动调整结果保存在 `~/.local/share/kos/window-buttons-rules.json`，不会改写安装脚本放入的配置。
+支持 KOS Wayland 协议的应用可以直接告诉 Bridge 三个按钮的位置。其他自绘标题栏应用只给 KWin 提供画面，旁边的工具图标容易与窗口按钮混淆，所以由应用规则确定覆盖位置。
+
+已出现三色按钮、但没有盖全时，右键点覆盖区域进入调整。拖动可以改位置，拉边缘可以改大小，按 **Enter** 保存、**Esc** 取消。拖动结果保存在 `~/.local/share/kos/window-buttons-rules.json`。
 
 微信和 Open Orpheus 有 `fallbackBackground`（备用底色），取不到标题栏颜色时仍能盖住原生按钮。`tintSampleY` 是取色位置离窗口顶边的距离，单位是逻辑像素，用来避开透明边缘。如果应用换了主题，而且取不到新颜色，可把备用底色改成新标题栏的颜色。
 

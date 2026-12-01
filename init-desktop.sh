@@ -85,7 +85,7 @@ fi
 # 记录初始化前存在的文件；对于新账户，备份中没有的文件回滚时应移除。
 mkdir -p -- "$state/my-plasma"
 backup=$(mktemp -d "$state/my-plasma/before-init.XXXXXX")
-for file in plasma-org.kde.plasma.desktop-appletsrc plasmashellrc kwinrc kos/window-buttons.json; do
+for file in plasma-org.kde.plasma.desktop-appletsrc plasmashellrc kwinrc; do
     if [[ -f $config/$file ]]; then
         mkdir -p -- "$backup/$(dirname -- "$file")"
         cp -- "$config/$file" "$backup/$file"
@@ -124,13 +124,7 @@ fi
 grep -Eq '^MY_PLASMA_(APPLIED|UNCHANGED)$' <<<"$result" || die '布局未应用。'
 
 if $with_kwin; then
-    buttons=$config/kos/window-buttons.json
-    # 不覆盖其他手写规则；新帐号直接复制仓库的微信和 QQ 规则。
-    if [[ ! -e $buttons && ! -L $buttons ]]; then
-        install -Dm600 -- "$root/kos-bridge/window-buttons.json" "$buttons"
-    elif ! cmp -s -- "$root/kos-bridge/window-buttons.json" "$buttons"; then
-        printf '%s\n' '保留已有 KOS 按钮规则；如需微信、QQ 规则，按 kos-bridge/README.md 手动合并。'
-    fi
+    # 应用覆盖规则已经编入 Bridge，初始化只设置 KWin 的插件开关。
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library kos_decoration
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme KOS
     kwriteconfig6 --file kwinrc --group Plugins --key kos_bridgeEnabled --type bool true

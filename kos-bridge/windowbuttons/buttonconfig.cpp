@@ -186,33 +186,32 @@ void ButtonConfig::load()
     // up by that too.
     m_store.load();
 
-    m_default = AppConfig();
-    m_independentButtonBackground = false;
-    m_apps.clear();
-    m_rules.clear();
-
     // Read before the JSON, because resolving `decoratedWindows: "auto"` needs
     // it. Whether the file exists or not, the current value is what KWin has.
     m_kosDecorationSelected = readKosDecorationSelected();
+    m_userRules = readRules(m_configPath);
+}
 
-    QFile file(m_configPath);
+ButtonConfig::RuleSet ButtonConfig::readRules(const QString &path)
+{
+    RuleSet result;
+    QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        qInfo() << "KOS: No config file found, using defaults";
-        return;
+        return result;
     }
 
     const QJsonDocument document = QJsonDocument::fromJson(file.readAll());
     if (!document.isObject()) {
-        qWarning() << "KOS:" << m_configPath << "is not a JSON object, using"
+        qWarning() << "KOS:" << path << "is not a JSON object, using"
                    << "defaults";
-        return;
+        return result;
     }
 
     const QJsonObject root = document.object();
-    m_independentButtonBackground = root.value("independentButtonBackground").toBool(false);
+    result.independentButtonBackground = root.value("independentButtonBackground").toBool(false);
 
     if (root.contains("default")) {
-        applyFields(m_default, root["default"].toObject());
+        result.defaults.fields = applyFields(result.defaults.config, root["default"].toObject());
     }
 
     if (root.contains("apps")) {
@@ -220,7 +219,7 @@ void ButtonConfig::load()
         for (auto it = apps.begin(); it != apps.end(); ++it) {
             AppEntry entry;
             entry.fields = applyFields(entry.config, it.value().toObject());
-            m_apps[it.key()] = entry;
+            result.apps[it.key()] = entry;
         }
     }
 
@@ -233,7 +232,7 @@ void ButtonConfig::load()
                 WindowMatcher::fromJson(object["match"].toObject(), &ok);
             if (!ok || matcher.isEmpty()) {
                 if (ok) {
-                    qWarning() << "KOS: ignoring a rule in" << m_configPath
+                    qWarning() << "KOS: ignoring a rule in" << path
                                << "that matches nothing: a rule has to name at"
                                << "least one of class, title, titleRegex, role"
                                << "or type";
@@ -243,41 +242,51 @@ void ButtonConfig::load()
             AppRule rule;
             rule.matcher = matcher;
             rule.fields = applyFields(rule.config, object);
-            m_rules.append(rule);
+            result.rules.append(rule);
         }
         // The same rule as the machine file's: the more keys a rule names about
         // a window, the more it knows about it, and the order within one
         // specificity is the order the file was written in.
-        std::stable_sort(m_rules.begin(), m_rules.end(),
+        std::stable_sort(result.rules.begin(), result.rules.end(),
                          [](const AppRule &a, const AppRule &b) {
                              return moreSpecific(a.matcher, b.matcher);
                          });
     }
 
-    qInfo() << "KOS: Loaded window button config from" << m_configPath << "-"
-            << m_apps.size() << "app entries," << m_rules.size()
-            << "hand-written rules, and" << m_store.count()
-            << "machine-written rules from" << m_store.path();
+    return result;
 }
 
-AppConfig ButtonConfig::getAppConfig(const WindowQuery &query,
-                                     const std::optional<GeometryRule> &pinnedRule) const
+void ButtonConfig::applyRules(AppConfig &config, const RuleSet &rules, const WindowQuery &query)
 {
-    // 1. The default, carrying every key.
-    AppConfig config = m_default;
-
-    // 2. The app entry, key by key.
-    if (const AppEntry *app = findApp(query.windowClass)) {
+    mergeInto(config, rules.defaults.config, rules.defaults.fields);
+    auto app = rules.apps.constFind(query.windowClass);
+    if (app == rules.apps.cend() && !rules.apps.isEmpty()) {
+        for (const auto &token : query.windowClass.split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
+            app = rules.apps.constFind(token);
+            if (app != rules.apps.cend()) {
+                break;
+            }
+        }
+    }
+    if (app != rules.apps.cend()) {
         mergeInto(config, app->config, app->fields);
     }
 
-    // 3. The first matching hand-written rule, key by key.
-    for (const AppRule &rule : m_rules) {
+    for (const AppRule &rule : rules.rules) {
         if (rule.matcher.matches(query)) {
             mergeInto(config, rule.config, rule.fields);
             break;
         }
     }
+}
+
+AppConfig ButtonConfig::getAppConfig(const WindowQuery &query,
+                                     const std::optional<GeometryRule> &pinnedRule) const
+{
+    static const RuleSet builtInRules = readRules(QStringLiteral(":/kos/window-buttons.json"));
+    AppConfig config;
+    applyRules(config, builtInRules, query);
+    applyRules(config, m_userRules, query);
 
     // 4. The first matching machine rule. The geometry is replaced whole rather
     // than merged: a machine rule is only ever written by a drag, and a drag
@@ -307,7 +316,7 @@ AppConfig ButtonConfig::getAppConfig(const WindowQuery &query,
     // Global policy is applied after every app and machine rule. Rules cannot
     // re-enable button resizing or override the standard size in this mode.
     config.nativeAppControls = hasFormaControls(query.windowClass);
-    config.geometry.independentBackground = m_independentButtonBackground;
+    config.geometry.independentBackground = m_userRules.independentButtonBackground;
     config.kosDecorationSelected = m_kosDecorationSelected;
     config.drawOnDecoratedWindows =
         config.decoratedWindows == DecoratedWindows::Always ? true
@@ -344,23 +353,6 @@ bool ButtonConfig::removeRule(const WindowMatcher &matcher)
 void ButtonConfig::setOnDecorationChanged(std::function<void()> callback)
 {
     m_onDecorationChanged = std::move(callback);
-}
-
-const ButtonConfig::AppEntry *ButtonConfig::findApp(const QString &windowClass) const
-{
-    const auto exact = m_apps.constFind(windowClass);
-    if (exact != m_apps.constEnd()) {
-        return &exact.value();
-    }
-    const QStringList tokens =
-        windowClass.split(QLatin1Char(' '), Qt::SkipEmptyParts);
-    for (const QString &token : tokens) {
-        const auto token_it = m_apps.constFind(token);
-        if (token_it != m_apps.constEnd()) {
-            return &token_it.value();
-        }
-    }
-    return nullptr;
 }
 
 void ButtonConfig::mergeInto(AppConfig &base, const AppConfig &overlay,

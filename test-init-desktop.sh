@@ -134,7 +134,8 @@ assert background.findall("{*}choices/{*}choice")[int(defaults["containerBackgro
 PY
 
 if [[ ${1:-} == --with-kwin ]]; then
-    cmp "$root/kos-bridge/window-buttons.json" "$XDG_CONFIG_HOME/kos/window-buttons.json"
+    # Bridge 从插件本体读取默认规则，初始化无需创建个人配置。
+    [[ ! -e $XDG_CONFIG_HOME/kos/window-buttons.json ]]
     [[ $(qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded kos_bridge) == true ]]
 fi
 

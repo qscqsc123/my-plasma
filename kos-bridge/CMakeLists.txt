@@ -56,6 +56,7 @@ add_library(kos_bridge MODULE
     windowappearance/cornermask.cpp
     windowappearance/windowappearance.cpp
 )
+qt_add_resources(kos_bridge bridge_button_defaults PREFIX "/kos" FILES window-buttons.json)
 
 target_link_libraries(kos_bridge PRIVATE
     Wayland::Server
@@ -149,6 +150,7 @@ if(KOS_BRIDGE_BUILD_TESTS)
         windowbuttons/buttonconfig.cpp
     )
     target_link_libraries(rules_test PRIVATE Qt6::Core Qt6::Gui KF6::ConfigCore)
+    qt_add_resources(rules_test test_button_defaults PREFIX "/kos" FILES window-buttons.json)
     add_test(NAME rules_test COMMAND rules_test)
 
     add_executable(titlebar_tint_test tests/titlebar_tint_test.cpp

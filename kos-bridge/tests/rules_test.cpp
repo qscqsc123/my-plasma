@@ -860,6 +860,48 @@ void testFormaControls()
     removeRulesFile();
 }
 
+void testBuiltInDefaults()
+{
+    const auto userPath = configHome() + QStringLiteral("/kos/window-buttons.json");
+    QFile::remove(userPath);
+    removeRulesFile();
+    const auto wechat = query(QStringLiteral("wechat wechat"));
+    const auto agents = query(QStringLiteral("code com.microsoft.VSCode"), QStringLiteral("智能体"));
+    ButtonConfig config;
+    CHECK(near(config.getAppConfig(wechat).geometry.panelPaddingX, 24));
+    CHECK(config.getAppConfig(wechat).fallbackBackground == QColor("#dfdfdf"));
+    CHECK(near(config.getAppConfig(query(QStringLiteral("qq QQ"))).geometry.panelPaddingX, 18));
+    CHECK(near(config.getAppConfig(query(QStringLiteral("electron open-orpheus"))).geometry.offset.y, 24));
+    CHECK(near(config.getAppConfig(agents).geometry.offset.y, 15));
+    CHECK(near(config.getAppConfig(query(agents.windowClass, QStringLiteral("Untitled - Visual Studio Code")))
+                   .geometry.offset.y, 6));
+    CHECK(!QFile::exists(userPath));
+
+    writeUserConfig(R"({
+        "default": { "position": "left" },
+        "apps": { "wechat": { "panelPaddingX": 30 } },
+        "rules": [ { "match": { "class": "com.microsoft.VSCode", "title": "智能体" }, "offset": { "y": 19 } } ]
+    })");
+    config.load();
+    CHECK(config.getAppConfig(wechat).geometry.position == ButtonPosition::Left);
+    CHECK(near(config.getAppConfig(wechat).geometry.panelPaddingX, 30));
+    CHECK(near(config.getAppConfig(wechat).tintSampleY, 13));
+    CHECK(near(config.getAppConfig(agents).geometry.offset.x, 5));
+    CHECK(near(config.getAppConfig(agents).geometry.offset.y, 19));
+
+    PanelGeometry dragged = config.getAppConfig(wechat).geometry;
+    dragged.panelPaddingX = 32;
+    CHECK(config.storeGeometry(classMatcher(QStringLiteral("wechat")), dragged));
+    CHECK(near(config.getAppConfig(wechat).geometry.panelPaddingX, 32));
+    CHECK(config.getAppConfig(wechat).fallbackBackground == QColor("#dfdfdf"));
+
+    writeUserConfig("invalid JSON");
+    removeRulesFile();
+    config.load();
+    CHECK(near(config.getAppConfig(wechat).geometry.panelPaddingX, 24));
+    QFile::remove(userPath);
+}
+
 void testResolution()
 {
     removeRulesFile();
@@ -1749,6 +1791,7 @@ int main(int argc, char **argv)
     testGeometry();
     testEdgeResize();
     testTileMenu();
+    testBuiltInDefaults();
     testResolution();
     testNativeGtkControls();
     testFormaControls();

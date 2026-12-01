@@ -132,10 +132,8 @@ public:
 
     void load();
 
-    // The configuration for a window, resolved in four steps (README):
-    // `default`, then `apps[class]`, then the first matching hand-written
-    // `rules` entry, then the first matching machine-written rule -- which
-    // replaces the geometry whole and touches nothing else.
+    // Apply built-in defaults, user settings, then any saved drag adjustment.
+    // A drag replaces the geometry and overlay mode only.
     AppConfig getAppConfig(const WindowQuery &,
                            const std::optional<GeometryRule> &pinnedRule = std::nullopt) const;
 
@@ -167,22 +165,26 @@ private:
         AppConfig config;
         AppFieldMask fields = AppFieldNone;
     };
+    struct RuleSet {
+        AppEntry defaults;
+        QHash<QString, AppEntry> apps;
+        QVector<AppRule> rules;
+        bool independentButtonBackground = false;
+    };
 
+    static RuleSet readRules(const QString &path);
+    static void applyRules(AppConfig &config, const RuleSet &rules, const WindowQuery &query);
     static void mergeInto(AppConfig &base, const AppConfig &overlay,
                           AppFieldMask fields);
-    const AppEntry *findApp(const QString &windowClass) const;
     bool readKosDecorationSelected() const;
     void armKwinrcWatch();
     void recheckDecoration();
 
-    AppConfig m_default;
-    QHash<QString, AppEntry> m_apps;
-    QVector<AppRule> m_rules;
+    RuleSet m_userRules;
     WindowRuleStore m_store;
     QString m_configPath;
     QString m_kwinrcPath;
     bool m_kosDecorationSelected = false;
-    bool m_independentButtonBackground = false;
     bool m_watchingKwinrc = false;
 
     // The watchers below are connected with this as the context object, so the
