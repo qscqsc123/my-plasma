@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # 安装本目录的面板样式，升级前保护现有布局。
+# Install the panel style from this directory and protect the existing layout before upgrades.
 set -euo pipefail
 umask 077
 shopt -s nullglob
@@ -73,6 +74,7 @@ for i in "${!packages[@]}"; do
             cp -a -- "$data/$relative" "$previous"
             if ! kpackagetool6 --type "$type" --upgrade "$src"; then
                 # --upgrade 可能已移除旧包。把失败产物移到备份后恢复原包。
+                # --upgrade may have removed the old package. Move the failed installation into the backup before restoring the original package.
                 if [[ -e $data/$relative || -L $data/$relative ]]; then
                     failed=$backup/failed/$relative
                     mkdir -p -- "$(dirname -- "$failed")"

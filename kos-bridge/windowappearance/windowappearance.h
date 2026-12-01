@@ -26,6 +26,7 @@ namespace KOS
 
 // Resolves policy once. Arcs use native scene items; continuous corners use
 // a mask on cached window content. No framebuffer/background patching.
+// 外观策略只解析一次。圆弧圆角使用原生场景图元，连续圆角在缓存的窗口内容上应用蒙版，不修改帧缓冲区或背景。
 class WindowAppearanceManager : public QObject
 {
     Q_OBJECT
@@ -37,6 +38,7 @@ public:
     std::optional<WindowAppearance::ContinuousStyle> continuousStyle(KWin::EffectWindow *window) const;
     void forget(KWin::EffectWindow *window);
     // Drop only KOS additions on a live window; keep the client's own appearance.
+    // 只移除仍存活窗口上的 KOS 外饰，保留客户端自身的外观。
     void restoreWindow(KWin::EffectWindow *window);
     void focusChanged(KWin::EffectWindow *gained);
     void restoreAll();
@@ -76,6 +78,7 @@ private:
         // Everything outside WindowState that prepare() reads. When it is
         // unchanged (and no dirty flag is raised) the body is a no-op, so the
         // call is skipped: prepare() runs for every window on every paint pass.
+        // 记录 prepare() 读取的所有 WindowState 以外的输入。这些输入未变且未置脏标志时可跳过函数主体，因为每遍绘制都会为每个窗口调用 prepare()。
         struct PrepareInputs
         {
             QSizeF size;
@@ -98,6 +101,7 @@ private:
         bool prepared = false;
         // Direct prepare() calls that must run the body even when the inputs
         // above compare equal (updateTiers() recomputes the tier itself).
+        // 某些直接调用 prepare() 的路径即使上述输入不变也必须执行函数主体，例如自行重算层级的 updateTiers()。
         bool prepareDirty = true;
         QList<QMetaObject::Connection> connections;
         qreal shadowOpacity = 0.0;

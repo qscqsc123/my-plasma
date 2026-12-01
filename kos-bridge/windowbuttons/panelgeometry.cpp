@@ -16,6 +16,7 @@ qreal clamp(qreal value, qreal low, qreal high)
 // The panel is exactly the three lights plus the padding around them, on every
 // window, so the lights inside it line up with each other from one window to the
 // next.
+// 每个窗口上的面板都由三个按钮及其周围的内边距组成，使不同窗口面板里的按钮能够彼此对齐。
 qreal panelWidth(const PanelGeometry &geometry)
 {
     return 3 * effectiveButtonSize(geometry) + 2 * effectiveButtonSpacing(geometry)
@@ -52,12 +53,15 @@ QPointF panelOrigin(const PanelGeometry &geometry, const QSizeF &windowSize)
     // `offset` is measured from the edge `position` names, so the panel is
     // pinned to that corner of the window and stays there whatever the
     // application's own controls do.
+    // `offset` 从 `position` 指定的边量起，面板因此锚定在窗口的对应角上，
+    // 位置不受应用自身控件的变化影响。
     const qreal x = geometry.position == ButtonPosition::Left
         ? geometry.offset.x
         : windowSize.width() - geometry.offset.x - panelWidth(geometry);
     if (!geometry.independentBackground) return QPointF(x, geometry.offset.y);
     // The old offset anchors the buttons. Each coverage edge can move without
     // moving those buttons, including on right-pinned windows.
+    // 沿用原来的偏移来锚定按钮。覆盖区域的每条边都能独立移动，按钮保持原位，右侧锚定时也一样。
     return QPointF(x + (geometry.position == ButtonPosition::Right
                            ? geometry.coverage.right() : -geometry.coverage.left()),
                    geometry.offset.y - geometry.coverage.top());
@@ -73,6 +77,7 @@ QRectF panelRect(const PanelGeometry &geometry, const QSizeF &windowSize)
 {
     // Keep the panel on the window. On a window too small to hold it that eats
     // into the panel rather than hanging it off the edge.
+    // 将面板限制在窗口内。窗口太小、容不下面板时，裁掉超出窗口边缘的部分。
     return panelRectUnclipped(geometry, windowSize)
         .intersected(QRectF(QPointF(0, 0), windowSize));
 }
@@ -100,6 +105,7 @@ QRectF gripRect(const PanelGeometry &geometry, PanelEdge edge)
     // Lying along its edge and hugging it, with its middle at the middle of the
     // edge: the two side grips are vertical bars against the left and right
     // edges, the other two horizontal bars across the top and the bottom.
+    // 手柄沿边缘贴边居中。左右手柄是贴着左右边缘的竖条，上下手柄是贴着上下边缘的横条。
     const qreal along = GripLength / 2.0;
 
     switch (edge) {
@@ -128,6 +134,8 @@ std::optional<PanelEdge> gripAt(const PanelGeometry &geometry,
     // an application with -- an application's own controls are what the panel has
     // to cover, and their width is what varies -- so on a panel too small to keep
     // the four apart, a press where two grips overlap is a press about the width.
+    // 优先检测调宽的左右手柄，因为面板要适应应用自身控件的宽度。
+    // 面板过小导致两个手柄重叠时，按下重叠区域会优先调整宽度。
     for (const PanelEdge edge : {PanelEdge::Left, PanelEdge::Right,
                                  PanelEdge::Top, PanelEdge::Bottom}) {
         if (gripHitRect(geometry, edge).contains(localPos)) {
@@ -147,6 +155,8 @@ PanelGeometry panelGeometryFromTopLeft(PanelGeometry geometry,
     // Where the panel was asked to go, as far as the window allows. On a window
     // too small to hold the panel the only place left is the top-left corner,
     // and the drawn rect is cut down to the window from there.
+    // 将请求的位置限制在窗口允许的范围内。窗口小到容不下面板时，
+    // 只能将面板放在左上角，再按窗口边界裁剪绘制矩形。
     const qreal x = clamp(topLeft.x(), 0.0,
                           std::max(0.0, windowSize.width() - width));
     const qreal y = clamp(topLeft.y(), 0.0,
@@ -173,6 +183,7 @@ PanelGeometry nudged(const PanelGeometry &geometry, const QSizeF &windowSize,
 {
     // The same path a drag takes, so a nudge and a drag cannot disagree about
     // where the edge of the window is.
+    // 微调与拖动走同一套逻辑，二者对窗口边界的判断始终一致。
     return panelGeometryFromTopLeft(geometry, windowSize,
                                     panelOrigin(geometry, windowSize) + delta);
 }
@@ -184,6 +195,7 @@ PanelGeometry resized(const PanelGeometry &geometry, GeometryField field,
     if (geometry.independentBackground) {
         // Size and spacing gestures are deliberately disabled in this mode.
         // Ctrl+wheel grows only the independent cover, like its edge grips.
+        // 此模式刻意禁用调整按钮尺寸和间距的手势。Ctrl 加滚轮只改变独立覆盖区域，和边缘手柄一样。
         if (field == GeometryField::Padding) {
             out.coverage = QMarginsF(clamp(geometry.coverage.left() + steps, 0.0, MaxCoverage),
                 clamp(geometry.coverage.top() + steps, 0.0, MaxCoverage),
@@ -207,10 +219,12 @@ PanelGeometry resized(const PanelGeometry &geometry, GeometryField field,
         // A horizontal padding that was left at "same as panelPadding" follows
         // it. One that was set explicitly is a decision of its own, and resizing
         // the vertical padding is not a reason to move it.
+        // 水平内边距若设为沿用 `panelPadding`，就随垂直内边距变化。显式设置的水平内边距保持原值。
         break;
     }
     // `offset` is untouched, so the panel grows away from the edge it is pinned
     // to rather than away from its own middle.
+    // `offset` 保持原值，因此面板从锚定边向另一侧扩展。
     return out;
 }
 
@@ -230,11 +244,14 @@ PanelGeometry resizedByEdge(const PanelGeometry &geometry, PanelEdge edge,
 
     if (edge == PanelEdge::Top || edge == PanelEdge::Bottom) {
         // Vertical padding is the panel's height, so this is the height grip.
+        // 面板高度由垂直内边距调整，因此上下边缘的手柄用于调高。
         //
         // A horizontal padding that was still following it is pinned first:
         // dragging the bottom edge of the panel down is not a reason for its
         // width to change too, and on a right-pinned panel the width would grow
         // to the left, away from the edge being dragged.
+        // 若水平内边距仍随垂直内边距变化，先将它固定为当前实际值。这样向下拖动底边时，
+        // 宽度不会一起变化，也不会让右侧锚定的面板向左侧扩展，偏离拖动方向。
         out.panelPaddingX = effectivePanelPaddingX(geometry);
 
         const qreal requested = edge == PanelEdge::Top ? -delta.y() : delta.y();
@@ -247,6 +264,8 @@ PanelGeometry resizedByEdge(const PanelGeometry &geometry, PanelEdge edge,
         // stops at the top of the window, and the movement stops with it rather
         // than going on into the height. The bottom edge is free, and is bounded
         // only by the padding.
+        // 顶边由 `offset.y` 锚定，拖动顶边时要同时改变偏移，否则指针拖的是顶边，面板却会向下增高。
+        // 顶边到达窗口上边缘时，移动和增高都停止。底边没有锚定，只受内边距范围限制。
         const qreal moved = 2.0 * (padding - geometry.panelPadding);
         const qreal applied = edge == PanelEdge::Top && moved > 0
             ? std::min(moved, geometry.offset.y)
@@ -261,18 +280,24 @@ PanelGeometry resizedByEdge(const PanelGeometry &geometry, PanelEdge edge,
 
     // Width, which lives in the horizontal padding: how much of the panel is not
     // lights.
+    // 水平内边距决定面板宽度中留给按钮组以外的空间。
     const qreal oldPaddingX = effectivePanelPaddingX(geometry);
     // The dragged edge's own delta, in padding. `panelPaddingX` appears twice in
     // the panel's width, once at each end, and the grip moves one of them.
+    // 将被拖动边的位移换算为内边距的变化量。面板宽度的两端各计一次 `panelPaddingX`，
+    // 手柄只移动其中一端。
     const qreal requested =
         (edge == PanelEdge::Right ? delta.x() : -delta.x()) / 2.0;
     // Whether the edge being dragged is the one the panel is pinned by, and so
     // the case where `offset` has to carry the movement.
+    // 判断拖动的是否为锚定边。只有拖动锚定边时，才需要调整 `offset` 来反映位移。
     const bool pinnedEdge = (edge == PanelEdge::Right)
         == (geometry.position == ButtonPosition::Right);
     // Which way `offset.x` has to move for the panel's pinned edge to move
     // outwards, away from the window's edge: it shrinks, whichever edge it is
     // measured from.
+    // 此符号将水平位移换算成偏移变化。无论锚定在哪一侧，锚定边向外拖时，
+    // 它与对应窗口边缘的距离 `offset.x` 都会减小。
     const qreal sign = geometry.position == ButtonPosition::Left ? 1.0 : -1.0;
 
     qreal paddingX = clamp(oldPaddingX + requested, 0.0, MaxPanelPaddingX);
@@ -284,6 +309,9 @@ PanelGeometry resizedByEdge(const PanelGeometry &geometry, PanelEdge edge,
         // *whole* movement, not just the offset: a width that went on growing
         // would push the panel's other edge out from under a pointer that is
         // trying to push the pinned one off the window.
+        // 锚定边到窗口边缘的距离正是 `offset.x`。移动该边时，偏移的变化量是内边距变化量的两倍。
+        // 到达窗口边缘时，偏移和宽度的变化都必须停止。继续加宽只会把面板的另一条边推开，
+        // 而指针还在尝试将锚定边推到窗口外。
         const qreal moved = (edge == PanelEdge::Right ? 1.0 : -1.0)
             * 2.0 * (paddingX - oldPaddingX);
         const qreal shifted = sign * moved;
@@ -294,6 +322,8 @@ PanelGeometry resizedByEdge(const PanelGeometry &geometry, PanelEdge edge,
         // sign and the direction disagree about, so `allowed` is always
         // `-2 * (paddingX - oldPaddingX)` and the same subtraction undoes it
         // either way round.
+        // 将允许的位移换算回内边距。左右两条可锚定边的方向符号与位移符号都相反，
+        // 所以 `allowed` 恒等于 `-2 * (paddingX - oldPaddingX)`，两侧均可用同一减法反推。
         paddingX = oldPaddingX - allowed / 2.0;
         out.offset.x = clamp(geometry.offset.x + allowed, 0.0, MaxOffset);
     }
@@ -382,6 +412,8 @@ QString panelBackgroundKey(const PanelGeometry &geometry, const PanelWindowConto
 {
     // Include the contour and its position relative to the panel: a change in
     // window size, visual radius, smoothness, or subpixel offset can change the cutout.
+    // 键中包含窗口轮廓及其相对于面板的位置。窗口尺寸、可见圆角半径、平滑度或亚像素偏移的变化
+    // 都可能改变裁剪结果。
     const QPointF origin = geometry.independentBackground
             ? panelRectUnclipped(geometry, window.size).topLeft() : panelRect(geometry, window.size).topLeft();
     QString key = QString::number(panelFlushMask(geometry)) + QLatin1Char('_')

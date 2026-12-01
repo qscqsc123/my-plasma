@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 
 // 接管原生任务图标的悬停和选中底框，退出时恢复原样。
+// Style the native task icons' hover and selection backgrounds, then restore the originals on exit.
 import QtQuick
 import QtQuick.Effects
 import QtQml.Models
@@ -92,6 +93,7 @@ Item {
                         return Qt.rect(0, 0, width, height);
                     }
                     // A square inset by this distance clears a quarter-circle corner.
+                    // 正方形按此距离内缩，就不会超出四分之一圆形的圆角边界。
                     const radius = Math.max(background.topLeftRadius ?? 0, background.topRightRadius ?? 0,
                         background.bottomLeftRadius ?? 0, background.bottomRightRadius ?? 0);
                     const edge = Math.min(Math.max(inset, Math.ceil(radius * (1 - Math.SQRT1_2))),

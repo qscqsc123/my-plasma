@@ -74,6 +74,7 @@ void WindowAppearanceManager::dirtyTiers()
 {
     // Geometry signals can arrive many times before the compositor paints.
     // Coalesce a burst instead of walking the whole stack in every signal.
+    // 两次合成器绘制之间可能收到多次几何变化信号。将突发信号合并处理，避免每次都遍历整个堆叠。
     if (!m_windows.isEmpty() && !m_tierTimer.isActive()) {
         m_tierTimer.start();
     }
@@ -90,6 +91,7 @@ void WindowAppearanceManager::updateTiers()
     QList<KWin::EffectWindow *> changed;
     // Read/filter each candidate once and share the same stack snapshot.
     // Stop after two overlaps; deeper tiers have the same configured alpha.
+    // 每个候选窗口只读取和筛选一次，所有检查共享同一份堆叠快照。发现两个重叠窗口后即可停止，因为更深层级使用相同的 alpha 值。
     for (auto it = windows.crbegin(); it != windows.crend(); ++it) {
         auto *window = *it;
         if (!window) {
@@ -124,6 +126,7 @@ void WindowAppearanceManager::updateTiers()
             // Preserve the result of texture admission; do not retry a
             // rejected continuous texture merely because its tier changed.
             // The tier was assigned above, so prepare() must run its body.
+            // 保留纹理分配结果，不要仅因层级改变就重试被拒绝的连续圆角纹理。层级已在上方赋值，因此 prepare() 必须执行函数主体。
             state->prepareDirty = true;
             prepare(window, state->continuous.has_value());
         }
@@ -165,6 +168,7 @@ void WindowAppearanceManager::prepare(KWin::EffectWindow *window, bool continuou
     if (keepsClientAppearance(window->windowClass())) {
         // The app ID can arrive after mapping. Restore any appearance applied
         // before the client identified itself, rather than only skipping it.
+        // 应用 ID 可能在窗口映射之后才到达。应恢复客户端表明身份之前已施加的外观，不能只跳过后续处理。
         restoreWindow(window);
         return;
     }
@@ -216,6 +220,7 @@ void WindowAppearanceManager::prepare(KWin::EffectWindow *window, bool continuou
     // Nothing the body derives from has changed. The body only reapplies the
     // same properties and rebuilds the same style, so skip it; this call runs
     // for every painted window on every pass.
+    // 函数主体依赖的输入均未变化，再执行也只是重新设置相同属性并重建相同样式，因此跳过。此调用在每遍绘制中都会对每个参与绘制的窗口执行。
     if (state.prepared && !state.toneDirty && !state.tierDirty && !state.prepareDirty
         && inputs == state.prepareInputs) {
         return;
@@ -227,6 +232,7 @@ void WindowAppearanceManager::prepare(KWin::EffectWindow *window, bool continuou
         {inputs.desktopFileName, inputs.resourceClass});
     const bool maximized = inputs.maximized;
     // Fullscreen content must cover the output, regardless of appearance overrides.
+    // 无论外观如何覆盖配置，全屏内容都必须覆盖整个输出。
     const bool fullscreen = inputs.fullscreen;
     const auto policy = fullscreen ? StateSettings::Policy::Off
         : maximized ? eff.states.maximized : StateSettings::Policy::Inherit;
@@ -236,6 +242,7 @@ void WindowAppearanceManager::prepare(KWin::EffectWindow *window, bool continuou
     const qreal scale = std::max<qreal>(0.01, inputs.scale);
     // Match KWin's pixel-snapped native corner radius; use the same value in
     // the decoration, inner outline, outer frame and both shadow layers.
+    // 与 KWin 对齐到像素的原生圆角半径一致。装饰、内轮廓线、外边框和两层阴影都使用该值。
     const qreal arcRadius = policy == StateSettings::Policy::Inherit
         ? std::round(clampedRadius(size, eff.corners.radius) * scale) / scale : 0.0;
     const bool continuous = !dropped && arcRadius > 0 && continuousAvailable
@@ -246,6 +253,7 @@ void WindowAppearanceManager::prepare(KWin::EffectWindow *window, bool continuou
     // Continuous mode clips the complete SSD/CSD frame in the compositor.
     // Keep its input sharp: native circular clipping would remove pixels
     // which the continuous contour still needs, or apply antialiasing twice.
+    // 连续圆角模式在合成器中裁剪完整的 SSD 或 CSD 边框。输入保留直角，避免原生圆弧裁掉连续轮廓仍需使用的像素，或重复应用抗锯齿。
     const QVector4D target = fullscreen ? QVector4D() : dropped ? state.declaredRadius
         : continuous ? QVector4D() : state.radii.toVector();
     const QVariant geometry = dropped && !fullscreen
@@ -306,6 +314,7 @@ void WindowAppearanceManager::prepare(KWin::EffectWindow *window, bool continuou
     const qreal innerStroke = std::min(stroke, std::min(size.width(), size.height()) / 2.0);
     // OutlinedBorderItem grows outward from its innerRect. Deflate the rect
     // AND radius so the outer edge stays exactly on the native window contour.
+    // OutlinedBorderItem 从 innerRect 向外扩张。矩形和半径都要缩小，使外缘恰好贴合原生窗口轮廓。
     state.outline->setOutline(KWin::BorderOutline(innerStroke,
         eff.outline.colorFor(dark), nativeRadii(state.radii, innerStroke)));
     state.outline->setInnerRect(KWin::RectF(innerStroke, innerStroke,
@@ -338,10 +347,13 @@ void WindowAppearanceManager::prepare(KWin::EffectWindow *window, bool continuou
         // shader sigma/opacity; changing expandedGeometry here would resize
         // both this content FBO and an enclosing Dock-animation FBO, and
         // invalidate that animation's source bounds/grid at the handoff.
+        // 这里只提供几何，没有纹理或内容。KWin 将其计入 expandedGeometry，两层阴影和边框由着色器绘制。
+        // 一次性为最宽的动态阴影预留空间。焦点变化只更新着色器的 sigma 和不透明度。若在这里改变 expandedGeometry，会同时调整内容 FBO 和外层 Dock 动画 FBO 的尺寸，并使交接时动画的源边界和网格失效。
         const qreal blur = eff.shadow.dynamic
             ? std::max(eff.shadow.activeBlur, eff.shadow.inactiveBlur)
             : eff.shadow.activeBlur;
         // The shifted shadow reaches one offset further on its cast side.
+        // 阴影在投射方向上多延伸一个偏移量。
         const qreal padding = frameWidth + (eff.shadow.enabled
             ? 3 * std::max(blur, eff.shadow.contactBlur)
                 + std::abs(eff.shadow.offsetY) : 0) + 1 / scale;
@@ -358,6 +370,7 @@ void WindowAppearanceManager::prepare(KWin::EffectWindow *window, bool continuou
 
     // DecorationShadow is preferred whenever the selected decoration exposes
     // the KOS relay and KWin permits native shadows in this window state.
+    // 所选装饰提供 KOS 中转接口且 KWin 允许当前窗口状态使用原生阴影时，优先使用 DecorationShadow。
     state.usesDecorationShadow = !continuous && inputs.decorationSupportsAppearance
         && inputs.wantsDecorationShadow;
     const bool hasShadow = !dropped && !continuous && eff.shadow.enabled;
@@ -366,6 +379,7 @@ void WindowAppearanceManager::prepare(KWin::EffectWindow *window, bool continuou
         scale, eff.shadow, wide, state.usesDecorationShadow) : nullptr;
     // Keep the currently used atlas alive for SSD as well as CSD. A cache
     // eviction must not regenerate the same atlas on every paint pass.
+    // SSD 和 CSD 都继续持有当前图集。即使该项从缓存逐出，也不应在每遍绘制时重新生成同一个图集。
     state.shadowAtlas = atlas;
     if (inputs.decorationSupportsAppearance) {
         const auto shadow = state.usesDecorationShadow && atlas
@@ -394,6 +408,7 @@ void WindowAppearanceManager::prepare(KWin::EffectWindow *window, bool continuou
         state.sceneShadow->setVisible(true);
     } else if (state.sceneShadow) {
         // Detach the unused fallback, so it no longer enlarges window bounds.
+        // 分离不再使用的回退图元，使其不再扩大窗口边界。
         delete state.sceneShadow.data();
     }
     if (dropped && !fullscreen && state.nativeShadow) {
@@ -403,6 +418,7 @@ void WindowAppearanceManager::prepare(KWin::EffectWindow *window, bool continuou
     }
     // The tier may have been recomputed and the border radius reapplied above;
     // store what the body actually applied, not the pre-body snapshot.
+    // 上面可能已重算层级并重新设置圆角半径。保存函数主体实际应用的值，而非执行前的快照。
     state.prepareInputs = inputs;
     state.prepareInputs.tier = state.tier;
     state.prepareInputs.borderRadius = state.appliedRadius;
@@ -462,6 +478,7 @@ void WindowAppearanceManager::applyOpacities(WindowState &state)
     }
     if (state.nativeShadow) {
         // Affect only the shadow node. Window/surface opacity is untouched.
+        // 仅影响阴影节点，不改变窗口或表面的不透明度。
         state.nativeShadow->setOpacity(state.fullscreen ? 0.0 : state.appearanceDropped
             ? state.declaredNativeShadowOpacity
             : state.usesDecorationShadow ? state.shadowOpacity : 0.0);
@@ -496,9 +513,11 @@ void WindowAppearanceManager::animate()
         }
         // Item::setOpacity schedules only the affected item bounds, and does
         // nothing if unchanged. This timer stops at the configured deadline.
+        // Item::setOpacity 只安排重绘受影响图元的边界，值未变时不做任何事。定时器在配置的截止时间停止。
         applyOpacities(state);
         if (state.continuous && it.key()->windowItem()) {
             // Uniform-only animation: the cached window content stays intact.
+            // 动画仅改变 uniform，不影响缓存中的窗口内容。
             it.key()->windowItem()->scheduleRepaint(it.key()->windowItem()->boundingRect());
         }
     }
@@ -551,6 +570,7 @@ void WindowAppearanceManager::forget(KWin::EffectWindow *window)
         // and can re-enter that partially destroyed effect. Our scene nodes
         // have a QObject parent (the WindowItem), which owns their destruction.
         // A deleted window needs no restoration of live-window properties.
+        // 另一个特效在析构时释放最后一个已删除窗口引用，可能发出 windowDeleted。不要在这里改动场景：移除 Item 会同步改变扩展几何，可能重入尚未析构完毕的特效。我们的场景节点以 WindowItem 为 QObject 父对象，由它负责销毁。已删除窗口无需恢复存活窗口属性。
         for (const auto &connection : it.value().connections) {
             disconnect(connection);
         }
@@ -576,6 +596,7 @@ void WindowAppearanceManager::restoreWindow(KWin::EffectWindow *window)
     m_windows.erase(it);
     // Like restoreAll, remove tracking before touching scene items/properties:
     // restoration can synchronously re-enter window-deletion callbacks.
+    // 与 restoreAll 一样，先移除跟踪记录，再修改场景图元或属性。恢复操作可能同步重入窗口删除回调。
     restore(window, state);
     if (m_windows.isEmpty()) {
         m_animTimer.stop();
@@ -599,6 +620,7 @@ void WindowAppearanceManager::restoreAll()
         // Restore may emit synchronous scene/property signals. Its state must
         // no longer reside in the hash: a windowDeleted callback can forget
         // this or another window without invalidating our iterator/reference.
+        // 恢复可能同步发出场景或属性信号。对应状态必须已从哈希表移除，使 windowDeleted 回调能清除当前或其他窗口的记录而不使本处的迭代器或引用失效。
         restore(window, state);
     }
     m_shadowCache.clear();

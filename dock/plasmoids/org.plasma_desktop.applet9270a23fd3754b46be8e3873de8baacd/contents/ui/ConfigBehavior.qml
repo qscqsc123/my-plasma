@@ -6,6 +6,7 @@
 */
 
 // Dock 行为设置：窗口筛选、分组、鼠标操作和预览。
+// Dock behavior settings for window filtering, grouping, mouse actions, and previews.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -66,6 +67,7 @@ KCMUtils.SimpleKCM {
         anchors.right: parent.right
 
         // 分组选项的顺序与保存的枚举值对应。
+        // Grouping options follow the order of the stored enum values.
         Item {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: i18nc("@title:group", "分组与排序")
@@ -102,6 +104,7 @@ KCMUtils.SimpleKCM {
         }
 
         // 用户选择大预览但 KWin 未提供窗口概览时，提示会改用文本列表。
+        // If the user selects large previews and KWin does not provide Window View, the tooltip falls back to a text list.
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             visible: groupedTaskVisualization.currentIndex === 2 && !effectWatcher.registered
@@ -147,6 +150,7 @@ KCMUtils.SimpleKCM {
         }
 
         // 鼠标操作覆盖单击、中键和滚轮。
+        // Mouse actions cover clicks, middle clicks, and wheel scrolling.
         Item {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: i18nc("@title:group", "鼠标操作")
@@ -194,6 +198,7 @@ KCMUtils.SimpleKCM {
         }
 
         // 各筛选条件独立保存，可同时启用。
+        // Filters are stored independently and can be enabled together.
         Item {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: i18nc("@title:group", "任务筛选")
@@ -221,6 +226,7 @@ KCMUtils.SimpleKCM {
         }
 
         // 使用面板方向和语言书写方向决定排列选项的文案。
+        // Choose the ordering labels based on panel orientation and the language's writing direction.
         Item {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: i18nc("@title:group", "面板与排列方向")
@@ -272,6 +278,7 @@ KCMUtils.SimpleKCM {
         }
 
         // 隐藏控件用于承接旧版配置字段的绑定。
+        // Hidden controls retain bindings for legacy configuration fields.
         Item {
             visible: false
             QQC2.CheckBox { id: groupPopups; enabled: false }

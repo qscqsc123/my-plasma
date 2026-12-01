@@ -18,6 +18,9 @@ namespace KOS
 // ordering makes the color usable in this paint, without a readback or fence wait.
 // The result is consumed before another window overwrites it. Invalid/transparent
 // samples produce alpha zero; the panel shader then uses its validated fallback.
+// 为渲染器提供可复用的临时采样带和一个颜色纹素。GPU 命令的执行顺序保证颜色在本次绘制中可用，
+// 无需回读或等待栅栏。结果会在被另一窗口覆盖前使用。无效或透明样本的 alpha 为 0，
+// 此时面板着色器使用已验证的回退值。
 class TitlebarGpuTint
 {
 public:

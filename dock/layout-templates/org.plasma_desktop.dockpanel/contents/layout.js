@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Plasma「添加面板」菜单：只新建底部 Dock，应用区外观与固定项来自小组件默认值。
+// Plasma's Add Panel menu creates a bottom Dock using the widget defaults for the task area's appearance and pinned items.
 
 (function () {
     var dockId = "org.plasma_desktop.applet9270a23fd3754b46be8e3873de8baacd";
@@ -18,9 +19,10 @@
     panel.location = "bottom";
     panel.alignment = "center";
     // 新建面板默认就可能是居中；同值赋值不一定会保存，需要写入视图配置。
+    // A new panel may already be centered. Assigning the same value may skip saving, so write it to the view configuration.
     var views = new ConfigFile("plasmashellrc", "PlasmaViews");
     var view = new ConfigFile(views, "Panel " + panel.id);
-    view.writeEntry("alignment", 132); // Qt::AlignCenter
+    view.writeEntry("alignment", 132); // Qt::AlignCenter — Qt 居中对齐
     panel.lengthMode = "fit";
     panel.floating = true;
     panel.hiding = "dodgewindows";

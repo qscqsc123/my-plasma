@@ -5,6 +5,7 @@
 */
 
 // 绘制 Dock 图标角标的形状和文本。
+// Draw the shape and text of Dock icon badges.
 import QtQuick
 
 import org.kde.plasma.components as PlasmaComponents3
@@ -13,6 +14,7 @@ import org.kde.kirigami as Kirigami
 // This top-level item is an opaque background that goes behind the colored
 // background, for contrast. It's not an Item since that it would be square,
 // and not round, as required here
+// 顶层元素是不透明底板，放在彩色背景后面以增强对比度。普通 Item 是方形，无法满足这里对圆形的要求。
 Rectangle {
     id: badgeRect
 
@@ -20,7 +22,7 @@ Rectangle {
     property alias textColor: label.color
     property int number: 0
 
-    implicitWidth: Math.max(height, Math.round(label.contentWidth + radius / 2)) // Add some padding around.
+    implicitWidth: Math.max(height, Math.round(label.contentWidth + radius / 2)) // Add some padding around. — 在周围留出一些内边距
     implicitHeight: implicitWidth
 
     radius: height / 2
@@ -28,6 +30,7 @@ Rectangle {
     color: Kirigami.Theme.backgroundColor
 
     // Colored background
+    // 彩色背景。
     Rectangle {
         anchors.fill: parent
         radius: height / 2
@@ -38,6 +41,7 @@ Rectangle {
     }
 
     // Number
+    // 数字。
     PlasmaComponents3.Label {
         id: label
         anchors.centerIn: parent

@@ -23,16 +23,22 @@ namespace
 // which is the point of the arrows -- they are for the last pixel or two after
 // a drag -- and the shift of one follows the same 1/10 convention the arrows
 // have everywhere else.
+// 方向键的步长以逻辑像素计。普通方向键每次移动 1 像素，用于拖动后最后一两个像素的微调。
+// 按住 Shift 则每次移动 10 像素，沿用方向键常见的 1 与 10 像素步长约定。
 constexpr qreal NudgeStep = 1.0;
 constexpr qreal NudgeStepLarge = 10.0;
 
 // How many notches of a wheel one call carries.
+// 计算一次滚动事件相当于滚轮转了几格。
 //
 // 120 is one notch in both fields: `deltaV120` is the platform's own
 // 120-per-notch count, and the logical delta is handed on to Qt as an angle
 // delta, which counts in the same 120. A mouse wheel fills both; a touchpad
 // leaves `deltaV120` at zero and scrolls smoothly, so the logical delta is used
 // and a resize then follows the fingers.
+// 两个字段都以 120 为一格。`deltaV120` 由平台按每格 120 提供，逻辑增量作为角度增量传给 Qt，
+// 也采用同一尺度。鼠标滚轮会填充两个字段，触控板平滑滚动时 `deltaV120` 为零，
+// 因此用逻辑增量来调整尺寸，使其跟随手指移动。
 qreal axisSteps(const KWin::PointerAxisEvent *event)
 {
     if (event->orientation != Qt::Orientation::Vertical) {
@@ -47,6 +53,8 @@ qreal axisSteps(const KWin::PointerAxisEvent *event)
 // KWin's rectangles and Qt's are the same four numbers. These two carry one
 // across at the points where the two meet -- KWin's RectF takes a QRectF by
 // itself, so only this direction needs writing down.
+// KWin 和 Qt 的矩形由相同的四个数值描述，在两套 API 的交界处做转换。
+// KWin 的 `RectF` 能直接接收 `QRectF`，因此这里只需实现转成 Qt 矩形的方向。
 QRectF toQt(const KWin::RectF &rect)
 {
     return QRectF(rect.x(), rect.y(), rect.width(), rect.height());
@@ -55,6 +63,8 @@ QRectF toQt(const KWin::RectF &rect)
 // Whether two rectangles are the same place, to within the sub-pixel jitter a
 // fractional scale leaves behind (KWin reports a restored width of
 // 1345.9999999999998).
+// 判断两个矩形是否位于同一位置且尺寸相同，容许分数缩放造成的亚像素误差。
+// 例如，KWin 报告的还原宽度可能是 `1345.9999999999998`。
 bool sameRect(const QRectF &a, const QRectF &b)
 {
     constexpr qreal Tolerance = 0.5;
@@ -67,6 +77,8 @@ bool sameRect(const QRectF &a, const QRectF &b)
 // so that a third of the screen is a third of what a maximized window covers --
 // struts (a panel, a dock) excluded, on the screen the window is on rather than
 // the one the pointer is on.
+// 返回窗口所在屏幕上可供窗口占用的区域，也就是最大化时所用的区域。三分布局占其中三分之一。
+// 其中扣除了面板、Dock 等预留空间，屏幕以窗口所在位置而非指针位置为准。
 QRectF clientAreaFor(const KWin::EffectWindow *window)
 {
     if (!KWin::effects) {
@@ -79,6 +91,8 @@ QRectF clientAreaFor(const KWin::EffectWindow *window)
 // maximized -- that a placement has to leave before it can be made. Nothing
 // here restores a geometry of its own: what KWin puts back on the way out is
 // where Restore, and a drag, expect the window to be.
+// 放置窗口前，先让窗口退出平铺和最大化状态。退出时的几何由 KWin 自行恢复，
+// 恢复预设和拖动窗口也都依赖 KWin 恢复到这个位置和尺寸。
 void leaveWholeWindowState(KWin::Window *window)
 {
     if (window->requestedQuickTileMode()
@@ -143,6 +157,9 @@ ButtonInput::ButtonInput(ButtonRenderer *renderer, ButtonConfig *config)
           // windows so secondary windows default to title scope (without
           // overwriting the primary app rule) while primary windows default
           // to app scope and structured titles generalize cleanly.
+          // 对没有窗口角色的窗口，收集同应用已打开窗口的信息及标题历史。
+          // 辅助窗口默认按标题匹配，以免覆盖主窗口的应用规则。主窗口默认按应用匹配，
+          // 结构化标题也能据此归纳为更通用的规则。
           [this](KWin::EffectWindow *window, const WindowQuery &query) {
               return scopeContextFor(window, query);
           }))
@@ -160,14 +177,18 @@ void ButtonInput::fullscreenChanged(KWin::EffectWindow *window)
         m_session->cancel();
     }
     // Also clears source-capture hits and closes this window's tiling menu.
+    // 同时清除源捕获的命中区域，并关闭该窗口的平铺菜单。
     m_renderer->clearHits(window, true);
     // Keep consumed press bookkeeping until its matching release arrives.
+    // 保留已消耗的按下事件记录，直到对应的释放事件到达。
 }
 
 void ButtonInput::clearFullscreenState()
 {
     // Check only the two transient owners, without walking the window stack.
     // This also protects input arriving before the state-change callback.
+    // 只检查拥有临时状态的两个窗口，无需遍历窗口堆叠顺序。
+    // 即使输入先于状态变更回调到达，也能按全屏状态清理。
     fullscreenChanged(m_session->window());
     fullscreenChanged(m_renderer->tileMenuWindow());
 }
@@ -184,6 +205,9 @@ bool ButtonInput::pointerMotion(KWin::PointerMotionEvent *event)
     // otherwise end the drag the moment it left the panel: the button it
     // carries was consumed here and never reached an application, so the test
     // for "a button held from somewhere else" does not apply to it.
+    // 面板拖动由此过滤器接管，指针移到任何位置，移动事件都继续被消耗。
+    // 必须先处理拖动，否则下面的放行判断会在指针离开面板时中断拖动。
+    // 启动拖动的按下事件已在此消耗，应用没有收到，因此不适用从别处按住鼠标键的判断。
     if (m_session->dragging()) {
         m_session->dragTo(event->position);
         return true;
@@ -192,6 +216,8 @@ bool ButtonInput::pointerMotion(KWin::PointerMotionEvent *event)
     // A drag that began elsewhere -- a text selection, a slider -- has to keep
     // its motion even where it passes over a panel, or the application's drag
     // freezes for as long as the pointer is there.
+    // 在其他位置开始的拖动，比如选中文本或拖动滑块，即使经过面板也必须继续收到移动事件，
+    // 否则指针停在面板上时，应用中的拖动就会卡住。
     if (event->buttons != Qt::NoButton && m_consumedButtons == Qt::NoButton) {
         return false;
     }
@@ -214,9 +240,12 @@ bool ButtonInput::pointerMotion(KWin::PointerMotionEvent *event)
     // panel's bottom edge, and the first few rows of it are inside the panel's
     // intercept margin: those pixels belong to the menu, or a click on the top
     // row of cells would be swallowed by the panel and do nothing.
+    // 打开的菜单优先接管指针。菜单挂在面板底边，最上方几行像素落在面板的拦截边距内。
+    // 这些像素归菜单处理，否则点击首行菜单项会被面板拦截，无法触发动作。
     //
     // Leaving the menu and the panel it hangs from closes it, and that motion
     // then goes on to be handled as if it had never been open.
+    // 指针离开菜单及其所依附的面板时关闭菜单，这次移动事件随后按菜单未打开时的方式继续处理。
     if (m_renderer->tileMenuWindow()) {
         if (m_renderer->tileMenuRegionContains(event->position)) {
             m_renderer->setTileMenuHovered(event->position);
@@ -233,6 +262,7 @@ bool ButtonInput::pointerMotion(KWin::PointerMotionEvent *event)
     // No hover while a session is running: the renderer draws the adjust ring
     // instead, and tracking a hover over a panel that is being positioned would
     // only repaint it for nothing.
+    // 调整会话期间不跟踪悬停，渲染器会绘制调整描边。跟踪正在定位的面板上的悬停只会引起无效重绘。
     if (!m_session->active()) {
         m_renderer->setHovered(
             (action == ButtonRenderer::Action::None && !insidePanel) ? nullptr : window,
@@ -242,10 +272,14 @@ bool ButtonInput::pointerMotion(KWin::PointerMotionEvent *event)
         // "this window is about to be moved with the pointer" modifier, so it
         // means something to this window anyway -- and the press that would
         // follow is swallowed by the panel, so nothing else comes of it.
+        // 按住 Alt 将指针移到最大化按钮上会打开平铺菜单。Alt 本来就是 KWin 用指针移动窗口的修饰键。
+        // 随后的按下事件会被面板拦截，不会触发其他动作。
         //
         // There is no need to check whether this window's menu is already open:
         // the light is inside the panel, the panel is inside the menu's own
         // region, and a pointer in that region returned above.
+        // 无需再检查此窗口的菜单是否已经打开。按钮在面板内，面板又在菜单的判定区域内，
+        // 指针落在该区域时，上面的分支已经返回。
         if ((event->modifiers & Qt::AltModifier)
             && action == ButtonRenderer::Action::Maximize && window && !m_renderer->cooperativeControls(window)) {
             m_renderer->openTileMenu(window);
@@ -257,12 +291,17 @@ bool ButtonInput::pointerMotion(KWin::PointerMotionEvent *event)
     // goes on highlighting them -- visibly, around the edge of a panel that is
     // not quite as large as they are -- as long as it keeps receiving motion
     // over them.
+    // 对指针输入而言，面板的作用就是消耗移动事件。盖在下方的控件仍然存在，只要应用继续收到在这些
+    // 控件上移动的事件，就会继续高亮它们。面板略小于控件时，高亮会从边缘露出来。
     //
     // Motion only. KWin has already moved the cursor and decided the window
     // under the pointer before any filter runs (see
     // PointerInputRedirection::processMotionInternal), and delivery to the
     // application happens in the last filter of the chain, so consuming this
     // stops the application from seeing the pointer and nothing else.
+    // 此处只处理移动事件。过滤器运行前，KWin 已移动光标并确定指针下的窗口，见
+    // `PointerInputRedirection::processMotionInternal`。事件由过滤链的最后一环传给应用，
+    // 因此这里消耗事件只会阻止应用收到指针移动。
     return insidePanel;
 }
 
@@ -279,6 +318,7 @@ bool ButtonInput::pointerButton(KWin::PointerButtonEvent *event)
         }
         // Swallow the release that belongs to a press we already swallowed so
         // the application does not see a stray button-up.
+        // 已消耗按下事件时，也消耗对应的释放事件，避免应用收到孤立的鼠标释放。
         if (m_consumedButtons.testFlag(event->button)) {
             m_consumedButtons &= ~Qt::MouseButtons(event->button);
             return true;
@@ -297,6 +337,9 @@ bool ButtonInput::pointerButton(KWin::PointerButtonEvent *event)
     // everywhere, and here it is also what stops an Alt+click on the light that
     // opened the menu from closing the window on the way to putting the menu
     // away.
+    // 平铺菜单打开时，无论按在哪里，按下事件都交给菜单。点中菜单项时执行该项的动作，
+    // 点在面板、窗口或其他位置时只关闭菜单，事件不会继续传给下方目标。
+    // 这也符合常见的菜单行为，可避免按住 Alt 点击打开菜单的按钮时在关闭菜单的同时误关窗口。
     if (KWin::EffectWindow *menuWindow = m_renderer->tileMenuWindow()) {
         m_consumedButtons |= event->button;
         const std::optional<TilePreset> preset =
@@ -323,6 +366,8 @@ bool ButtonInput::pointerButton(KWin::PointerButtonEvent *event)
     // A right press on a panel is how an adjustment starts. It is swallowed
     // whether or not a session begins, as every press on the panel is -- an
     // application's context menu must not open through the panel.
+    // 在面板上按下右键可启动调整。无论会话是否实际启动，该事件都会像面板上的其他按下事件一样被消耗，
+    // 防止它穿过面板打开应用的上下文菜单。
     if (event->button == Qt::RightButton && insidePanel && window && !window->hasDecoration() && !m_renderer->cooperativeControls(window)) {
         m_consumedButtons |= event->button;
         startSession(window);
@@ -337,6 +382,8 @@ bool ButtonInput::pointerButton(KWin::PointerButtonEvent *event)
     // lands on the controls underneath; only the left button acts, so a
     // right-click meant to open the application's own context menu cannot
     // close the window instead.
+    // 面板上任何位置、任何鼠标键的按下事件都会被拦截，防止传给下方控件。
+    // 只有左键执行窗口动作，因此想打开应用上下文菜单的右击不会误关窗口。
     m_consumedButtons |= event->button;
     if (event->button == Qt::LeftButton) {
         performAction(window, action);
@@ -356,6 +403,9 @@ bool ButtonInput::sessionPress(KWin::PointerButtonEvent *event,
         // for anyone who wants the draft dropped, and a right press that quietly
         // threw the work away would make the gesture that opens this mode the
         // one that loses what was done in it.
+        // 无论右键按在当前面板、其他面板还是别处，都结束当前调整并保存。按在另一块面板时，
+        // 随即开始调整那块面板，切换窗口无需先取消会话。右键用于进入和结束调整，结束时应保存操作结果，
+        // 要放弃草稿则按 Esc，避免进入模式的同一手势悄悄丢弃其中的修改。
         const bool elsewhere =
             insidePanel && window && window != m_session->window();
         m_consumedButtons |= event->button;
@@ -402,6 +452,7 @@ bool ButtonInput::sessionPress(KWin::PointerButtonEvent *event,
         if (insidePanel && window == m_session->window()) {
             // Pressed on the panel: the edge under the pointer is dragged, or --
             // anywhere else on it -- the panel as a whole follows the pointer.
+            // 在面板上按下时，若指针命中边缘手柄，就拖动该边。按在面板其他位置则拖动整块面板。
             m_consumedButtons |= event->button;
             const std::optional<PanelEdge> edge =
                 m_session->edgeAt(event->position);
@@ -414,6 +465,7 @@ bool ButtonInput::sessionPress(KWin::PointerButtonEvent *event,
         }
         // Pressed anywhere else: the adjustment is over and this press goes on
         // to do what it was aimed at. It is not swallowed.
+        // 在别处按下会结束调整。这次按下不因结束调整而被消耗，仍继续交给原本的目标处理。
         finishSession();
         return pointerButton(event);
     }
@@ -421,6 +473,7 @@ bool ButtonInput::sessionPress(KWin::PointerButtonEvent *event,
     // Every other button: swallowed, as it is when no session is running, and
     // the session goes on. A scroll-wheel click in the middle of positioning a
     // panel is not a decision about the panel.
+    // 其他鼠标键的按下事件照常消耗，当前会话继续。定位面板时按下滚轮不会确认或取消调整。
     m_consumedButtons |= event->button;
     return true;
 }
@@ -442,6 +495,8 @@ bool ButtonInput::pointerAxis(KWin::PointerAxisEvent *event)
     // not the pointer is still on it: the pointer is free to leave the panel
     // mid-drag, and a wheel that reached KWin from there would shade the window
     // out from under the resize.
+    // 调整期间用滚轮改变面板尺寸，无论指针是否还在面板上，都拦截滚轮事件。
+    // 拖动中指针可以离开面板，此时若把滚轮事件传给 KWin，窗口可能会被卷起，打断尺寸调整。
     if (m_session->active()) {
         const qreal steps = axisSteps(event);
         if (steps != 0.0) {
@@ -464,6 +519,8 @@ bool ButtonInput::pointerAxis(KWin::PointerAxisEvent *event)
     // for the same reason it is taken over the panel: there it would shade the
     // window. On a client-side decorated window it is left alone, and scrolls
     // the content behind the menu -- which is what the menu is over.
+    // KWin 提供装饰的窗口上，鼠标在打开的菜单上滚动时也拦截滚轮事件，和面板一样是为了防止窗口被卷起。
+    // 客户端装饰的窗口上则放行滚轮事件，让菜单后面的应用内容照常滚动。
     if (KWin::EffectWindow *menuWindow = m_renderer->tileMenuWindow()) {
         if (m_renderer->tileMenuRegionContains(event->position)
             && menuWindow->hasDecoration()) {
@@ -475,6 +532,8 @@ bool ButtonInput::pointerAxis(KWin::PointerAxisEvent *event)
     // decoration's own title bar, which KWin turns a wheel over into shading
     // the window. The panel takes the wheel there, so that a wheel over it does
     // nothing rather than something none of the panel's own buttons do.
+    // 服务端装饰的窗口中，面板下方只有装饰自带的标题栏，KWin 会把该处的滚轮事件当作卷起窗口的操作。
+    // 面板拦截滚轮事件，使滚动不触发任何动作，因为面板自身的按钮也没有卷起窗口的功能。
     if (insidePanel && window && window->hasDecoration()) {
         return true;
     }
@@ -483,6 +542,8 @@ bool ButtonInput::pointerAxis(KWin::PointerAxisEvent *event)
     // the application's own content -- a tab strip, a page, a list -- and the
     // pointer happening to be on the panel is no reason for that to stop
     // scrolling.
+    // 客户端装饰的窗口上放行滚轮事件。面板下方是应用自己的内容，例如标签栏、页面或列表，
+    // 指针恰好在面板上也不会打断这些内容的滚动。
     return false;
 }
 
@@ -502,6 +563,7 @@ bool ButtonInput::keyboardKey(KWin::KeyboardKeyEvent *event)
 
     // Escape closes the tiling menu, and belongs to it: while one is open it is
     // the thing that key is about.
+    // 平铺菜单打开时，Esc 由菜单接收并将其关闭。
     if (event->key == Qt::Key_Escape && m_renderer->tileMenuWindow()) {
         m_consumedKeys.insert(event->key);
         m_renderer->closeTileMenu();
@@ -510,6 +572,8 @@ bool ButtonInput::keyboardKey(KWin::KeyboardKeyEvent *event)
 
     // A terminating key can repeat after closing the menu or session. Its
     // repeats belong to the same consumed press until the matching release.
+    // 用于关闭菜单或结束会话的键可能在结束后继续自动重复。对应的释放事件到来前，
+    // 这些重复事件仍属于同一次已消耗的按下。
     if (!m_session->active()) {
         return m_consumedKeys.contains(event->key);
     }
@@ -595,6 +659,7 @@ void ButtonInput::forgetWindow(KWin::EffectWindow *window)
     m_windowStates.remove(window);
     // A placement is about a window that no longer exists, and there is nothing
     // left to put back.
+    // 放置记录对应的窗口已不存在，无需再为它保留恢复记录。
     m_placements.remove(window);
 }
 
@@ -819,6 +884,8 @@ void ButtonInput::finishSession()
         // The file is the readout -- there is no on-screen one -- so the line
         // that says an adjustment was saved is how anyone can tell a save from a
         // discard without opening the file.
+        // 调整结果写入文件，屏幕上没有单独提示。保存成功时输出这条日志，
+        // 无需打开文件即可区分调整已保存还是被丢弃。
         qInfo() << "KOS: saved the panel adjustment for" << windowClass << "to"
                 << (m_config ? m_config->rulesPath() : QString());
     } else if (m_config) {
@@ -879,12 +946,16 @@ void ButtonInput::performTilePreset(KWin::EffectWindow *window, TilePreset prese
         // rather than two: a window tiled from here is one that Meta+Right can
         // put a neighbour beside, and one that drags back out to the size it
         // had before it was tiled.
+        // 使用 KWin 原生平铺，让菜单和键盘快捷键共用同一状态。从这里平铺后，仍可用 Meta+Right
+        // 将另一窗口放到它旁边，也可将它拖出平铺，恢复到平铺前的大小。
         //
         // The point the tile is taken at is the window's own centre. KWin uses
         // it to decide which screen the tile belongs to, and the screen the
         // window is on is the one that matters -- not wherever the pointer
         // happens to be when the menu is clicked. (KWin's own
         // setQuickTileModeAtCurrentPosition does the same thing.)
+        // 以窗口自身的中心点为平铺参考点。KWin 根据此点选择屏幕，因此使用的是窗口所在的屏幕，
+        // 与点击菜单时的指针位置无关。KWin 自己的 `setQuickTileModeAtCurrentPosition` 也是这样做的。
         w->setQuickTileMode(preset == TilePreset::LeftHalf
                                 ? KWin::QuickTileFlag::Left
                                 : KWin::QuickTileFlag::Right,
@@ -894,12 +965,15 @@ void ButtonInput::performTilePreset(KWin::EffectWindow *window, TilePreset prese
     case TilePreset::Restore:
         // Out of whatever whole-window state the window is in. Both of these
         // are KWin's own, and KWin remembers what to put back for both.
+        // 退出窗口当前的平铺或最大化状态。这两种状态都由 KWin 管理，KWin 会记住各自要恢复的几何。
         leaveWholeWindowState(w);
         // And back to what a placement replaced, if a placement is what put the
         // window where it is: that one is this effect's own doing and nobody
         // else remembers it. Only while the window is still exactly where the
         // placement left it -- a window the user has moved since would
         // otherwise jump to somewhere it has not been for a while.
+        // 如果当前位置和尺寸来自此特效的放置操作，则恢复该操作前的几何。这份记录只有本特效保存。
+        // 仅在窗口仍与放置结果一致时恢复，避免用户后来移动过的窗口突然跳回旧位置。
         if (const auto undo = m_placements.constFind(window);
             undo != m_placements.constEnd()
             && sameRect(toQt(w->moveResizeGeometry()), undo->placed)) {
@@ -914,12 +988,16 @@ void ButtonInput::performTilePreset(KWin::EffectWindow *window, TilePreset prese
         // KWin has no tile for these -- there is nothing for setQuickTileMode
         // to ask for -- so the window is placed instead: taken out of any
         // whole-window state, and then given the rectangle.
+        // KWin 的 `setQuickTileMode` 没有这些平铺模式，因此直接放置窗口，先退出平铺或最大化状态，
+        // 再指定目标矩形。
         //
         // The order is the whole of why it works. Maximizing, tiling and
         // moveResize all apply their geometry when the client has acknowledged
         // it, so what a window ends up with is the last request sent -- and a
         // request sent before the window was taken out of the state would be
         // overruled by the geometry that leaving it puts back.
+        // 顺序决定结果。最大化、平铺和 `moveResize` 都在客户端确认后才应用几何，
+        // 窗口最终采用最后发送的请求。如果退出原状态前就发送目标矩形，它会被退出时恢复的几何覆盖。
         const QRectF target = tilePresetRect(preset, clientAreaFor(window));
         if (target.isEmpty()) {
             return;
@@ -928,6 +1006,8 @@ void ButtonInput::performTilePreset(KWin::EffectWindow *window, TilePreset prese
         // its state: a maximized window replaced the maximized rectangle, and
         // that -- not the geometry the maximize was hiding -- is where Restore
         // should put it back.
+        // 退出原状态前读取本次放置所替换的几何。若原来是最大化窗口，被替换的就是最大化矩形，
+        // 恢复预设应回到该矩形，而非最大化前的几何。
         const QRectF before = toQt(w->moveResizeGeometry());
         leaveWholeWindowState(w);
         m_placements[window] = PlacementUndo{before, target};

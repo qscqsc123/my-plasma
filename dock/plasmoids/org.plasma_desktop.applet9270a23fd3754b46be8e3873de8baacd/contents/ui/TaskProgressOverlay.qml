@@ -5,6 +5,7 @@
 */
 
 // 在任务图标上显示应用上报的进度。
+// Show the progress reported by the application on its task icon.
 import QtQuick
 import QtQuick.Templates as T
 

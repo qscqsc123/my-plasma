@@ -36,7 +36,7 @@ struct AdjustBarState {
 
 struct AdjustBarButton {
     AdjustAction action = AdjustAction::None;
-    QRectF rect; // Global or window-local coordinates matching AdjustBarLayout::rect
+    QRectF rect; // Global or window-local coordinates matching AdjustBarLayout::rect | 全局或窗口局部坐标，与 AdjustBarLayout::rect 一致。
     bool enabled = true;
 };
 

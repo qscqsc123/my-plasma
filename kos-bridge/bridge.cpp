@@ -41,6 +41,7 @@ namespace
 // The window types the unified appearance applies to. The same filter the
 // button panels use -- shell surfaces, docks, popups and notifications are
 // other systems' surfaces and keep their own look.
+// 统一外观沿用按钮面板的窗口类型筛选。Shell 表面、Dock、弹出窗口和通知由各自的系统负责外观。
 bool appearanceEligible(const KWin::EffectWindow *window)
 {
     if (!window || !window->isVisible() || !window->isManaged()) {
@@ -55,6 +56,7 @@ bool appearanceEligible(const KWin::EffectWindow *window)
     // Reject every popup-like role explicitly. Transient surfaces such as
     // tooltips, menus and combo boxes can otherwise slip through as "normal"
     // on some backends and end up with their own shadow and outline.
+    // 显式排除所有类似弹窗的角色。部分后端会将工具提示、菜单和组合框等临时表面报告为普通窗口，使它们意外获得阴影和轮廓线。
     if (window->isPopupWindow() || window->isPopupMenu()
         || window->isDropdownMenu() || window->isComboBox()
         || window->isMenu() || window->isTooltip() || window->isAppletPopup()
@@ -68,11 +70,13 @@ bool appearanceEligible(const KWin::EffectWindow *window)
     // desktop-change script draws, the outline, the tab switcher: those are
     // internal windows that report themselves as managed, undecorated normal
     // windows -- without this they grow a shadow of their own.
+    // KWin 自身的界面不属于应用窗口。桌面切换脚本的 OSD、轮廓提示和任务切换器都会将自身报告为受管理、无装饰的普通窗口，因此需要排除以避免获得阴影。
     if (const KWin::Window *native = window->window();
         native && native->isInternal()) {
         return false;
     }
     // Input-method candidate windows behave like popups without declaring it.
+    // 输入法候选窗口具有弹窗行为，但没有声明相应角色。
     const QString appId = window->windowClass();
     if (appId.contains(QStringLiteral("fcitx"), Qt::CaseInsensitive)
         || appId.contains(QStringLiteral("ibus"), Qt::CaseInsensitive)
@@ -84,6 +88,7 @@ bool appearanceEligible(const KWin::EffectWindow *window)
 
 // KWin 6.7 changed scene regions from integer to floating point. Keep the
 // mapping inside a template so each build only compiles its own overload.
+// KWin 6.7 将场景区域从整数改为浮点数。把坐标映射放在模板中，使每次构建只编译对应的重载。
 template<typename RegionT>
 KWin::Region mapOpaqueToDevice(KWin::Item *item, const RegionT &opaque,
                                const KWin::RenderViewport &viewport)
@@ -99,6 +104,7 @@ KWin::Region mapOpaqueToDevice(KWin::Item *item, const RegionT &opaque,
 // Client surfaces and server-side decorations each expose their opaque
 // region; shadow and outline items expose nothing, which is what we want:
 // only an opaque pixel of the upper window may replace a lower one.
+// 窗口自身实际绘制为不透明的设备坐标区域。客户端表面和服务端装饰各自提供不透明区域，阴影和轮廓线图元则不提供。只有上层窗口的不透明像素能遮挡下层窗口。
 KWin::Region opaqueContentDeviceRegion(KWin::EffectWindow *window,
                                        const KWin::RenderViewport &viewport)
 {
@@ -115,6 +121,7 @@ KWin::Region opaqueContentDeviceRegion(KWin::EffectWindow *window,
         // Clients are free to declare a huge number of opaque rectangles.
         // Mapping all of them on the paint path is not worth it; such a
         // window simply does not occlude for us.
+        // 客户端可以声明大量不透明矩形。在绘制路径中逐个转换坐标的开销太大，因此这里不把这类窗口计入遮挡。
         if (opaque.isEmpty() || opaque.rects().size() > 128) {
             return;
         }
@@ -185,7 +192,7 @@ BridgeEffect::BridgeEffect()
         for (auto *window : KWin::effects->stackingOrder()) {
             if (!window->window() || (surface && window->window()->surface() != surface)) continue;
             m_input->forgetWindow(window);
-            m_renderer->forget(window); // Drops pending tint timers/readbacks on handoff.
+            m_renderer->forget(window); // Drops pending tint timers/readbacks on handoff. 交接时丢弃待处理的取色定时器和回读。
             m_continuousClip->invalidate(window);
             window->addRepaintFull();
         }
@@ -209,6 +216,7 @@ BridgeEffect::BridgeEffect()
                         // a window the renderer has panel state for can need
                         // anything from that walk: for the rest, the paint
                         // path resolves the configuration when it draws.
+                        // 终端标题可能每帧变化，而解析配置需要遍历规则列表。只有渲染器已保存面板状态的窗口才需要在这里查规则，其余窗口在绘制时解析配置。
                         if (guarded && m_renderer && m_input
                             && m_renderer->tracksWindow(guarded)) {
                             m_renderer->captionChanged(guarded, m_input->configForWindow(guarded));
@@ -229,6 +237,7 @@ BridgeEffect::BridgeEffect()
                 [this, window] {
                     // Let the minimize animation keep its validated controls until
                     // all animation visibility references end, then release sample buffers.
+                    // 最小化动画保留已验证的控件，直到所有动画可见性引用释放，再释放采样缓冲区。
                     QTimer::singleShot(500, this, [this, guarded = QPointer<KWin::EffectWindow>(window)] {
                         if (guarded && guarded->isMinimized()
                             && (!guarded->windowItem() || !guarded->windowItem()->isVisible())) {
@@ -253,6 +262,7 @@ BridgeEffect::BridgeEffect()
                 // holding the pointer, and it drops it without calling back
                 // into the renderer, which is about to forget the window
                 // anyway.
+                // 先处理调整会话，它可能仍持有窗口指针。它会释放指针且不回调渲染器，渲染器随后也会清除该窗口。
                 if (m_input) {
                     m_input->forgetWindow(window);
                 }
@@ -277,6 +287,8 @@ BridgeEffect::BridgeEffect()
     // The window appearance has the same dependency in the other direction:
     // the shadow tier and outline opacity follow the focus, and both move
     // animated, so the two windows are retargeted and damaged here as well.
+    // 按钮灯的颜色取决于窗口是否活动。焦点切换后，失去和获得焦点的两个面板都需要更新。应用或装饰不一定会重绘标题栏，空闲窗口也不会自行重绘，因此这里显式标记两个面板矩形需要重绘。
+    // 窗口外观同样依赖焦点，阴影层级和轮廓线不透明度会随焦点以动画方式变化，因此也在这里更新两个窗口的动画目标并标记重绘。
     connect(KWin::effects, &KWin::EffectsHandler::windowActivated, this,
             [this](KWin::EffectWindow *window) {
                 if (m_appearance) {
@@ -294,6 +306,7 @@ BridgeEffect::BridgeEffect()
     // different one changes which windows have a decoration at all, and
     // therefore which of them get a panel -- so the whole screen is repainted
     // and every cached decision dropped.
+    // KWin 不会通知特效装饰已更改。更换装饰会影响哪些窗口带装饰，从而影响哪些窗口应绘制面板，因此这里重绘整屏并清除缓存中的判断结果。
     m_config->setOnDecorationChanged([this]() {
         if (m_renderer) {
             m_renderer->invalidateAll();
@@ -310,6 +323,7 @@ BridgeEffect::BridgeEffect()
     // Slide elevates all Dock windows while preparing a switch. Run after
     // its signal handlers too: another output, a gesture, or a newly mapped
     // surface can be elevated without changing the active effect.
+    // Slide 在准备切换时会抬升所有 Dock 窗口。这里也在其信号处理之后执行，因为其他输出、手势或新映射的表面都可能在活动特效不变时触发抬升。
     connect(KWin::effects, &KWin::EffectsHandler::desktopChanged,
             this, &BridgeEffect::preserveDesktopStack, Qt::QueuedConnection);
     connect(KWin::effects, &KWin::EffectsHandler::desktopChanging,
@@ -329,6 +343,7 @@ BridgeEffect::~BridgeEffect()
     // QObject disconnects receiver connections only after members have been
     // destroyed. Appearance restoration can emit scene signals synchronously;
     // stop our callbacks first and restore while all sibling members are live.
+    // QObject 会在成员析构后才断开接收端连接。恢复外观可能同步发出场景信号，因此先停用回调，再趁其他成员仍有效时恢复外观。
     disconnect(KWin::effects, nullptr, this, nullptr);
     disconnect(m_renderer.get(), nullptr, this, nullptr);
     disconnect(m_appearance.get(), nullptr, this, nullptr);
@@ -339,6 +354,7 @@ void BridgeEffect::reconfigure(ReconfigureFlags flags)
 {
     Q_UNUSED(flags)
     // An in-flight draft must not retain the previous geometry policy.
+    // 正在编辑的草稿不能沿用旧的几何策略。
     if (m_input) m_input->reconfigured();
     if (m_config) {
         m_config->load();
@@ -346,6 +362,7 @@ void BridgeEffect::reconfigure(ReconfigureFlags flags)
     if (m_cooperative) m_cooperative->refresh();
     // The configuration feeds the title-bar scan (position, padding, tint
     // override), so every cached measurement is stale now.
+    // 标题栏扫描依赖配置的位置、内边距和取色覆盖值，因此缓存的测量结果全部失效。
     if (m_renderer) {
         m_renderer->invalidateAll();
         m_continuousClip->invalidateAll();
@@ -355,6 +372,7 @@ void BridgeEffect::reconfigure(ReconfigureFlags flags)
     }
     // Repaint everything so a hot-reloaded config is visible immediately
     // instead of waiting for each window's next unrelated repaint.
+    // 立即重绘所有窗口，以便热重载的配置马上生效，无需等待各窗口因其他原因重绘。
     if (KWin::effects) {
         KWin::effects->addRepaintFull();
     }
@@ -415,6 +433,7 @@ void BridgeEffect::preserveDesktopStack()
                 || native->resourceClass() == QLatin1String("org.quickshell"))) {
             // DeskCenter is a Dock for Overview/shortcut protection, but it
             // remains desktop content even while Slide elevates real panels.
+            // DeskCenter 为获得概览和快捷键保护而声明为 Dock。即使 Slide 抬升实际面板，它仍属于桌面内容。
             KWin::effects->setElevatedWindow(window, false);
         }
     }
@@ -432,6 +451,7 @@ void BridgeEffect::updateNativeThumbnails()
     if (nativeThumbnails) {
         // KWin thumbnails render scene items directly, bypassing drawWindow.
         // Restore native rounding before their first capture, including hidden windows.
+        // KWin 缩略图直接渲染场景图元，会绕过 drawWindow。首次捕获前要恢复原生圆角，隐藏窗口也一样。
         m_continuousClip->clear();
         for (auto *window : KWin::effects->stackingOrder()) {
             if (appearanceEligible(window) || m_appearance->continuousStyle(window)) {
@@ -452,12 +472,14 @@ void BridgeEffect::prePaintWindow(KWin::RenderView *view,
 {
     // Radius and appearance bounds must exist before the scene computes its
     // opaque region and culls windows against the current damage.
+    // 场景计算不透明区域并按本帧的损伤区域剔除窗口之前，必须先确定圆角半径和外观边界。
     if (m_appearance && appearanceEligible(window)) {
         m_appearance->prepare(window, !m_nativeThumbnails && m_continuousClip->availableFor(window));
         const auto style = m_appearance->continuousStyle(window);
         if (m_continuousClip->configure(window, style)) {
             // The mask opens the corners. The scene must paint the actual
             // background under them before drawing this cached window.
+            // 蒙版使角部透明。场景必须先绘制这些角下面的实际背景，再绘制缓存中的窗口。
             data.setTranslucent();
         } else if (style) {
             m_appearance->prepare(window, false);
@@ -465,6 +487,7 @@ void BridgeEffect::prePaintWindow(KWin::RenderView *view,
     } else if (m_continuousClip) {
         // Closing/minimizing animations can keep painting a window after
         // isVisible becomes false. Keep its existing contour for that time.
+        // 关闭或最小化动画可在 isVisible 变为 false 后继续绘制窗口，在此期间保留原有轮廓。
         if (m_continuousClip->configure(window, m_appearance->continuousStyle(window))) {
             data.setTranslucent();
         }
@@ -521,6 +544,7 @@ BridgeEffect::drawWindow(const KWin::RenderTarget &renderTarget,
     // covering windows paint later in this same pass, so their pixels are
     // still written. Anything transformed (morphs, animations, slide) keeps
     // the normal path, because its geometry no longer describes the screen.
+    // 连续圆角窗口标为半透明，让场景先绘制裁角下的背景。这也禁用了 KWin 针对该窗口的遮挡剔除，导致完全被不透明窗口盖住的窗口仍会被捕获和绘制。这里跳过这类窗口，上方窗口稍后仍会在同一遍中绘制。发生变形、动画或滑动时沿用正常路径，因为窗口几何已无法表示屏幕覆盖范围。
     if (!legacyCapture && !(mask & PAINT_WINDOW_TRANSFORMED)
         && !window->data(DockSourceAnimationRole).toBool()
         && fullyOccluded(window, viewport)) {
@@ -554,6 +578,7 @@ BridgeEffect::drawWindow(const KWin::RenderTarget &renderTarget,
     // their own FBO with infinite region and neutral WindowPaintData without
     // setting LegacyWindowSourceCaptureRole. Include KOS controls in those
     // captures even when continuous corners are disabled (e.g. square maximized).
+    // KWin 内置的 OffscreenEffect（如 Magic Lamp）会以无限区域和无变换的 WindowPaintData 重定向窗口到自己的 FBO，且不设置 LegacyWindowSourceCaptureRole。即使禁用了连续圆角（例如最大化直角窗口），这类捕获也应包含 KOS 控件。
     const bool offscreenCapture = renderTarget.framebuffer()
         && renderTarget.framebuffer() != m_screenFramebuffer
         && deviceRegion == KWin::Region::infinite()
@@ -593,6 +618,7 @@ bool BridgeEffect::drawSharedWindow(const KWin::RenderTarget &target,
     // Hover, menu and tint changes repaint only the panel instead of
     // invalidating the whole-window source, and the source itself changes only
     // when the window content is damaged.
+    // 动画使用方会变形捕获纹理，因此控件必须随源纹理一起捕获。静止时则在绘制好的窗口上叠加面板和取色。悬停、菜单或取色变化只重绘面板，窗口内容受损时才刷新整窗源纹理。
     const bool morphing = static_cast<bool>(morph);
     const bool result = m_continuousClip->paint(target, viewport, window, mask, region, data,
         *style, [this, window, morphing](const auto &sourceTarget, const auto &sourceViewport,
@@ -624,10 +650,12 @@ bool BridgeEffect::drawSharedWindow(const KWin::RenderTarget &target,
         // The source could not be allocated/uploaded. Restore native rounding
         // before the downstream scene (or legacy Dock capture) paints it,
         // which also paints the controls through the ordinary path.
+        // 源纹理分配或上传失败时，在后续场景或旧版 Dock 捕获绘制之前恢复原生圆角。后续流程会照常绘制控件。
         m_appearance->prepare(window, false);
     } else if (!morphing) {
         // The window is on screen now; draw its controls above it, clipped to
         // the part of the panel this frame repaints.
+        // 窗口已绘制到屏幕上，在其上方绘制控件，并裁到本帧需要重绘的面板区域。
         paintButtons(target, viewport, window, mask, region, data, false);
     }
     if (window->data(DockSourceAnimationRole).toBool() || (mask & PAINT_WINDOW_TRANSFORMED)
@@ -677,15 +705,17 @@ void BridgeEffect::paintButtons(const KWin::RenderTarget &renderTarget,
 
     // A native decoration owns both pixels and input. Never sample or cover
     // its controls, even when a legacy per-app rule forces overlay rendering.
+    // 原生装饰同时负责像素和输入。即使旧版应用规则强制叠加绘制，也不能对其控件取样或加以覆盖。
     if (auto *native = window->window(); native && native->decoration()
         && native->decoration()->property(WindowAppearance::DecorationControlsProperty).toBool()) {
         m_input->forgetWindow(window);
-        m_renderer->forget(window); // Also stop tint timers inherited from an older decoration.
+        m_renderer->forget(window); // Also stop tint timers inherited from an older decoration. 同时停止从旧装饰继承的取色定时器。
         return;
     }
 
     // Animated controls belong to the source capture, never a stationary
     // screen overlay. Only the capture may paint them during a Dock morph.
+    // 动画控件绘制在窗口源纹理中。Dock 变形期间仅捕获流程绘制控件，屏幕上的静态叠加层不绘制。
     if (!sourceCapture && window->data(DockSourceAnimationRole).toBool()) {
         m_renderer->clearHits(window, sourceCapture);
         return;
@@ -696,6 +726,8 @@ void BridgeEffect::paintButtons(const KWin::RenderTarget &renderTarget,
     // surfaces can repaint frequently while never having a button panel.
     // Hidden/minimized windows only enter drawWindow while an animation holds
     // a visibility or deleted reference; let them keep their cached controls.
+    // ButtonRenderer::paint 已排除这些窗口，这里也跳过规则查询和堆叠顺序遍历。Shell 表面和弹窗可能频繁重绘，但从不带按钮面板。
+    // 隐藏或最小化的窗口只有在动画持有可见性引用或已删除窗口引用时才进入 drawWindow，此时保留缓存的控件。
     if (window->isFullScreen() || !window->isManaged()
         || (!window->isNormalWindow() && !window->isDialog())
         || window->isSkipSwitcher() || window->isSpecialWindow()) {
@@ -712,6 +744,8 @@ void BridgeEffect::paintButtons(const KWin::RenderTarget &renderTarget,
     // the caption, the role and the type. Read here rather than inside the
     // configuration so that the configuration stays a lookup and does not have
     // to know what an effect window is.
+    // `deviceRegion` 是窗口实际可见的部分。合成器已扣除堆叠在上方的不透明窗口（见 WorkspaceScene::paintSimpleScreen）。将面板裁到该区域可避免下层窗口的面板穿透上层窗口。
+    // 在这里读取匹配规则所需的窗口类别、标题、角色和类型，使配置模块只负责查表，无需了解特效窗口。
     AppConfig config = m_input ? m_input->configForWindow(window)
                                : m_config->getAppConfig(windowQueryFor(window));
     if (m_cooperative) m_cooperative->configureWindow(window, config);
@@ -719,6 +753,7 @@ void BridgeEffect::paintButtons(const KWin::RenderTarget &renderTarget,
         || (!window->hasDecoration() && !config.cooperativeControls && m_gtkNativeWindows.contains(window))) {
         // A previous overlay rule may still have live input/tint state. Give
         // ownership back completely, including the sampling timer and PBO.
+        // 之前的叠加规则可能遗留活跃的输入或取色状态。完整交还控制权，同时清理采样定时器和 PBO。
         m_input->forgetWindow(window);
         m_renderer->forget(window);
         return;
@@ -741,18 +776,21 @@ void BridgeEffect::paintButtons(const KWin::RenderTarget &renderTarget,
         .saturation = data.saturation(),
         // Captures deliberately set TRANSFORMED to draw the
         // raw source; their actual paint data must stay neutral.
+        // 捕获时刻意设置 TRANSFORMED 来绘制原始源内容，实际绘制数据仍须保持无变换。
         .transformed = !sourceCapture && (mask & PAINT_WINDOW_TRANSFORMED),
     };
 
     // Always intersect with our own occlusion-culled region for resting
     // windows. Offscreen source captures and geometrically moving windows use
     // deviceRegion directly (generic screen painting runs bottom-to-top).
+    // 静止窗口始终与本特效按遮挡剔除后的区域求交。离屏捕获和发生几何移动的窗口直接使用 deviceRegion，通用屏幕绘制会自底向顶处理。
     const KWin::Region clip = (sourceCapture || !transform.isIdentityGeometry())
         ? deviceRegion
         : visibleRegionFor(window, viewport, deviceRegion);
     if (clip.isEmpty()) {
         // Nothing of this window is on screen, so nothing of its panel is
         // either.
+        // 窗口在屏幕上完全不可见，面板也一样。
         m_renderer->clearHits(window, sourceCapture);
         return;
     }
@@ -791,6 +829,7 @@ KWin::Region BridgeEffect::visibleRegionFor(KWin::EffectWindow *window,
         // Skip-switcher shell surfaces can have a large transparent frame.
         // Treating that whole frame as opaque hides every panel underneath.
         // Ordinary translucent application windows still occlude the panel.
+        // 不出现在任务切换器里的 Shell 表面可能有很大的透明边框。若把整个边框视为不透明，就会遮住下方所有面板。普通半透明应用窗口仍会遮挡面板。
         if (above->isSkipSwitcher() || above->isDesktop() || above->isDock()
             || above->isOnScreenDisplay() || above->isNotification()) {
             continue;
@@ -809,12 +848,14 @@ bool BridgeEffect::fullyOccluded(KWin::EffectWindow *window,
     // Native-rounded windows are not marked translucent, so KWin computes
     // their opaque region and culls this window itself. Only the continuous
     // path lost that and needs the check.
+    // 原生圆角窗口未标为半透明，KWin 会计算其不透明区域并自行剔除被遮挡的窗口。只有连续圆角路径失去了这项能力，需要执行此检查。
     const auto style = m_appearance->continuousStyle(window);
     if (!style) {
         return false;
     }
     // Fullscreen effects paint bottom-to-top with an infinite deviceRegion,
     // so geometry no longer says which pixels this pass covers.
+    // 全屏特效以无限 deviceRegion 自底向顶绘制，因此无法从几何信息判断本遍绘制会覆盖哪些像素。
     if (KWin::effects->activeFullScreenEffect()) {
         return false;
     }
@@ -832,6 +873,7 @@ bool BridgeEffect::fullyOccluded(KWin::EffectWindow *window,
     // Everything this window can paint: the shader quad is exactly
     // expandedGeometry, and both shadow layers live inside it. Clipping to
     // the output keeps off-screen shadow from demanding coverage.
+    // 这是窗口能绘制的全部范围。着色器四边形恰好是 expandedGeometry，两层阴影均在其中。裁到输出范围后，无需检查屏幕外阴影是否被遮挡。
     const KWin::Rect target =
         viewport.mapToDeviceCoordinatesAligned(window->expandedGeometry()) & output;
     if (target.isEmpty()) {
@@ -862,6 +904,7 @@ bool BridgeEffect::fullyOccluded(KWin::EffectWindow *window,
             viewport.mapToDeviceCoordinatesAligned(above->frameGeometry());
         // A window whose frame misses the target contributes nothing to the
         // coverage union; skip mapping its opaque regions.
+        // 边框与目标不相交的窗口不会扩大遮挡范围，可跳过其不透明区域的坐标映射。
         if (!frame.intersects(target)) {
             continue;
         }
@@ -874,11 +917,13 @@ bool BridgeEffect::fullyOccluded(KWin::EffectWindow *window,
         // regions. Subtracting the whole corner squares under-approximates
         // that, which is the safe direction: never claim coverage the shader
         // does not actually provide.
+        // 轮廓会绘制边框中除角部外的所有像素。扣除整个角部方块可得到实际覆盖范围的保守估计，避免把着色器没有绘制的像素算入覆盖范围。
         //
         // Two windows with the same frame and the same contour are the one
         // case where the corner slivers match exactly, so the upper window
         // paints every pixel the lower one would. That is the stacked
         // maximized/fullscreen case, where no shadow reaches the screen.
+        // 只有两个窗口的边框和轮廓完全相同，角部剩余的窄区域才会完全重合，上层窗口才会覆盖下层窗口的每个像素。这对应于最大化或全屏窗口堆叠的情况，阴影不会出现在屏幕上。
         const bool sameOutputContour = targetFillsOutput
             && frame == targetFrame && sameContour(*style, *aboveStyle);
         if (!sameOutputContour) {

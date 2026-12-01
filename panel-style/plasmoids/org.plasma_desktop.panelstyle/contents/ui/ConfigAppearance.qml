@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // 顶栏配置界面：面板圆角、任务样式、托盘尺寸和收纳开关。
+// Top panel settings for corner rounding, task style, tray size, and the collection toggle.
 import QtQuick
 import QtQuick.Controls as Controls
 import org.kde.kcmutils as KCM
@@ -15,6 +16,7 @@ KCM.SimpleKCM {
     property alias cfg_backgroundOpacity: opacityPercent.value
     property alias cfg_taskStyleEnabled: taskStyle.checked
     // Keep the existing configuration key so saved percentages also apply to the background.
+    // 保留现有配置键，让已保存的百分比也适用于背景。
     property alias cfg_taskIconRounding: taskBackground.value
     property alias cfg_trayStyleEnabled: trayStyle.checked
     property alias cfg_trayIconSize: traySize.value

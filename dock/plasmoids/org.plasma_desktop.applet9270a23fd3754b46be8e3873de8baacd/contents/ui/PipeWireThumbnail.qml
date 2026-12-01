@@ -5,6 +5,7 @@
 */
 
 // Wayland 路径：用 PipeWire 提供窗口预览画面。
+// Use PipeWire to supply window previews on Wayland.
 import QtQuick
 import org.kde.pipewire as PipeWire
 import org.kde.taskmanager as TaskManager

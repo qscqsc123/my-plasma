@@ -96,6 +96,7 @@ PlasmaCore.Dialog {
 		var screenAvail = Plasmoid.availableScreenRect;
 		var screen/*Geom*/ = kicker.screenGeometry;
 		//QtBug - QTBUG-64115
+			 // 相关 Qt 问题：QTBUG-64115。
 		/*var screen = Qt.rect(screenAvail.x + screenGeom.x,
 				screenAvail.y + screenGeom.y,
 				screenAvail.width,
@@ -109,6 +110,7 @@ PlasmaCore.Dialog {
 			offset = plasmoid.configuration.floating ? parent.height * 0.35 : 0
 		}
 		// Fall back to bottom-left of screen area when the applet is on the desktop or floating.
+			 // 小组件在桌面上或处于浮动状态时，回退到屏幕区域左下角。
 		var x = offset;
 		var y = screen.height - height - offset;
 		var horizMidPoint = screen.x + (screen.width / 2);
@@ -132,7 +134,7 @@ PlasmaCore.Dialog {
 		if (Plasmoid.configuration.launcherPosition != 2){
 			if (Plasmoid.location == PlasmaCore.Types.TopEdge) {
 				if (Plasmoid.configuration.floating) {
-											/*this is floatingAvatar.width*/
+											/*this is floatingAvatar.width — 此处是 floatingAvatar.width（浮动头像的宽度）*/
 					if (Plasmoid.configuration.offsetY > 0) {
 						offset = (125 * 1) / 2 + Plasmoid.configuration.offsetY
 					} else {
@@ -158,10 +160,12 @@ PlasmaCore.Dialog {
 		focus: true
 		width:  (root.cellSizeWidth * Plasmoid.configuration.numberColumns)+ innerPadding*2//Kirigami.Units.gridUnit*2
 		// Searchbar.height + separator.height  + categories switcher.height 
+			 // 搜索栏高度、分隔线高度与分类切换器高度之和。
 		height: 40 + 2 + 40 + (root.cellSizeHeight *rows) + innerPadding//550 * 1
 		
 		
 		// We want the MainView to have an uniform margin through different plasma themes
+			 // 让 MainView 在不同 Plasma 主题中保持一致的边距。
 		property real innerPadding: 15 
 
 		Item {

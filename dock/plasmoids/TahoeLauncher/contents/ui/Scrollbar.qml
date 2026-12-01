@@ -13,9 +13,11 @@ ScrollBar {
         radius: width / 2
         color: control.pressed ?  main.textColor : main.dimmedTextColor
         // Hide the ScrollBar when it's not needed.
+        // 不需要滚动时隐藏滚动条。
         opacity: control.policy === ScrollBar.AlwaysOn || (control.active && control.size < 1.0) ? 0.75 : 0
 
         // Animate the changes in opacity (default duration is 250 ms).
+        // 用动画过渡不透明度（默认时长为 250 毫秒）。
         Behavior on opacity {
             NumberAnimation {}
         }
@@ -27,6 +29,7 @@ ScrollBar {
         opacity: control.policy === ScrollBar.AlwaysOn || (control.active && control.size < 1.0) ? 1 : 0
 
         // Animate the changes in opacity (default duration is 250 ms).
+        // 用动画过渡不透明度（默认时长为 250 毫秒）。
         Behavior on opacity {
             NumberAnimation {}
         }

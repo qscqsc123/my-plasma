@@ -1,4 +1,5 @@
 // Real GPU regression test for the production title-bar readback helper.
+// 用真实 GPU 验证生产环境标题栏读回辅助函数的回归测试。
 #include "../windowbuttons/titlebarmetrics.h"
 #include "../windowbuttons/titlebartint.h"
 #include <array>
@@ -21,6 +22,7 @@ template<typename Display>
 auto createDisplay(EGLDisplay handle)
 {
     // 6.6 accepts an optional ownership flag; 6.7+ requires a DrmDevice*.
+    // 6.6 接受可选的所有权标志，6.7 及更高版本要求传入 DrmDevice*。
     if constexpr (requires { Display::create(handle, nullptr); }) {
         return Display::create(handle, nullptr);
     } else {
@@ -58,6 +60,7 @@ int main(int argc, char **argv)
 
     // KWin can create either a desktop GL or GLES context. Use the matching
     // shader language so the same readback cases run on both backends.
+    // KWin 可以创建桌面 GL 或 GLES 上下文。选用对应的着色语言，使同一组读回用例适用于两种后端。
     const QByteArray shaderHeader = epoxy_is_desktop_gl()
         ? QByteArrayLiteral("#version 150\n")
         : QByteArrayLiteral("#version 300 es\nprecision highp float;\n");
@@ -120,6 +123,7 @@ int main(int argc, char **argv)
                 QByteArray pixels;
                 QRect actual;
                 // A different read FBO must be restored after the helper.
+                // 辅助函数返回后，必须恢复原先不同的读 FBO。
                 glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
                 KOS::TitlebarPixelReadback readback;
                 bool ok = readback.enqueue(target, requested);
@@ -128,7 +132,7 @@ int main(int argc, char **argv)
                     ok = false;
                     for (int attempt = 0; attempt < 1000 && !ok && readback.pending(); ++attempt) {
                         ok = readback.take(pixels);
-                        if (!ok) QThread::msleep(1); // test driver only; production never waits
+                        if (!ok) QThread::msleep(1); // test driver only; production never waits / 仅供测试驱动使用，生产代码不等待。
                     }
                 }
                 const QRect expected = requested.intersected(QRect(QPoint(), deviceSize));
@@ -162,6 +166,7 @@ int main(int argc, char **argv)
     }
     // Production failure handling: undefined PBO storage must not become an
     // opaque black panel, while a genuine black titlebar remains usable.
+    // 验证生产环境的失败处理：内容未定义的 PBO 不能产生不透明黑色面板，真实的黑色标题栏仍可正常使用。
     const auto check = [&](bool ok, const char *label) {
         ++checks;
         if (!ok) { ++failures; std::fprintf(stderr, "FAIL %s\n", label); }
@@ -185,7 +190,7 @@ int main(int argc, char **argv)
         const auto take = [&](QByteArray &pixels) {
             for (int i = 0; i < 1000; ++i) {
                 if (readback.take(pixels)) return true;
-                QThread::msleep(1); // Test only; production never waits.
+                QThread::msleep(1); // Test only; production never waits. / 仅供测试使用，生产代码不等待。
             }
             return false;
         };
@@ -221,6 +226,7 @@ int main(int argc, char **argv)
 
         // A raw capture can also contain the client's own fade-in. Its
         // premultiplied pixels must not confirm a temporarily dark background.
+        // 原始抓取结果也可能包含客户端自己的淡入过程，不能用其中的预乘像素确认暂时变暗的背景。
         auto faded = opaqueBlack;
         for (int i = 0; i < int(faded.size()); i += 4) {
             faded[i] = faded[i + 1] = faded[i + 2] = 120;

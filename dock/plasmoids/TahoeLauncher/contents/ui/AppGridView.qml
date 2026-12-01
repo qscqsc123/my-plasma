@@ -18,6 +18,7 @@ GridView {
     boundsBehavior: Flickable.StopAtBounds
     // default keyboard navigation doesn't allow focus reasons to be used
     // and eats up/down key events when at the beginning or end of the list.
+    // 默认键盘导航无法指定焦点变更原因，而且会在列表首尾吞掉上下方向键事件。
     keyNavigationEnabled: false
     keyNavigationWraps: false
 
@@ -59,6 +60,7 @@ GridView {
         target: grid
         filterMouseEvents: true
         // `20 * Qt.styleHints.wheelScrollLines` is the default speed.
+        // 默认滚动速度为 `20 * Qt.styleHints.wheelScrollLines`。
         horizontalStepSize: 20 * Qt.styleHints.wheelScrollLines
         verticalStepSize: 20 * Qt.styleHints.wheelScrollLines
 
@@ -82,6 +84,7 @@ GridView {
     // Used to block hover events temporarily after using keyboard navigation.
     // If you have one hand on the touch pad or mouse and another hand on the keyboard,
     // it's easy to accidentally reset the highlight/focus position to the mouse position.
+    // 键盘导航后暂时屏蔽悬停事件。一手操作触控板或鼠标、另一手操作键盘时，很容易误将高亮或焦点重置到指针位置。
     Timer {
         id: movedWithKeyboardTimer
         interval: 200
@@ -104,18 +107,25 @@ GridView {
         let targetY = currentItem ? currentItem.y : contentY
         let targetIndex = currentIndex
         // supports mirroring
+        // 支持镜像布局。
         const atLeft = currentIndex % columns === (Qt.application.layoutDirection == Qt.RightToLeft ? columns - 1 : 0)
         // at the beginning of a line
+        // 位于行首。
         const isLeading = currentIndex % columns === 0
         // at the top of a given column and in the top row
+        // 位于指定列顶部且处于首行。
         const atTop = currentIndex < columns
         // supports mirroring
+        // 支持镜像布局。
         const atRight = currentIndex % columns === (Qt.application.layoutDirection == Qt.RightToLeft ? 0 : columns - 1)
         // at the end of a line
+        // 位于行尾。
         const isTrailing = currentIndex % columns === columns - 1
         // at bottom of a given column, not necessarily in the last row
+        // 位于指定列底部，不一定在最后一行。
         let atBottom = currentIndex >= count - columns
         // Implements the keyboard navigation described in https://www.w3.org/TR/wai-aria-practices-1.2/#grid
+        // 按照上述 WAI-ARIA 网格规范实现键盘导航。
         if (count > 1) {
             switch (event.key) {
                 case Qt.Key_Left: if (!atLeft && !searchBar.textField.activeFocus) {
@@ -170,6 +180,7 @@ GridView {
                     targetY = targetY - height + 1
                     targetIndex = indexAt(targetX, targetY)
                     // TODO: Find a more efficient, but accurate way to do this
+                    // 待办：找出更高效且同样准确的做法。
                     while (targetIndex === -1) {
                         targetY += 1
                         targetIndex = indexAt(targetX, targetY)
@@ -181,6 +192,7 @@ GridView {
                     targetY = targetY + height - 1
                     targetIndex = indexAt(targetX, targetY)
                     // TODO: Find a more efficient, but accurate way to do this
+                    // 待办：找出更高效且同样准确的做法。
                     while (targetIndex === -1) {
                         targetY -= 1
                         targetIndex = indexAt(targetX, targetY)
@@ -189,7 +201,7 @@ GridView {
                     focusCurrentItem(event, Qt.TabFocusReason)
                 } break
                 case Qt.Key_Return:
-                    /* Fall through*/
+                    /* Fall through — 继续执行下一个分支 */
                 case Qt.Key_Enter:
                     grid.currentItem.trigger();
                     grid.currentItem.forceActiveFocus(Qt.ShortcutFocusReason);

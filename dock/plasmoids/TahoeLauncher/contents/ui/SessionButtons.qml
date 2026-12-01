@@ -55,6 +55,7 @@ Item {
 
         flat: true
         // Make it look pressed while the menu is open
+        // 菜单打开时让按钮呈现按下的外观。
         down: contextMenu.status === PlasmaExtras.Menu.Open || pressed
         
         icon.name: "system-shutdown"

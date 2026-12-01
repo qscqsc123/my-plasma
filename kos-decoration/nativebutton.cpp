@@ -11,7 +11,7 @@ NativeButton::NativeButton(ButtonType type, KDecoration3::Decoration *decoration
 {
     setGeometry(QRectF(0, 0, type == ButtonType::Spacer ? 10 : 28, 28));
     if (type == ButtonType::Close || type == ButtonType::Minimize || type == ButtonType::Maximize)
-        setAcceptedButtons(Qt::LeftButton); // Green always toggles full maximize/restore.
+        setAcceptedButtons(Qt::LeftButton); // Green always toggles full maximize/restore. 绿色按钮始终在完全最大化和还原之间切换。
     setObjectName(type == ButtonType::Close ? "close" : type == ButtonType::Minimize ? "minimize"
         : type == ButtonType::Maximize ? "maximize" : "auxiliary");
     const auto repaint = [decoration] { decoration->update(); };
@@ -36,6 +36,7 @@ void NativeButton::paint(QPainter *painter, const QRectF &)
         drawLight(*painter, dot, light, client->isActive() && isEnabled(), client->isMaximized(), owner->showButtonGlyphs());
     } else {
         // Preserve KDE's optional menu/pin/shade/stacking actions and input.
+        // 保留 KDE 可选的菜单、固定、卷起和层叠操作及其输入处理。
         painter->setPen(QPen(client->palette().color(QPalette::WindowText), 1.5));
         if (!isEnabled()) painter->setOpacity(.4);
         painter->setBrush(isChecked() ? painter->pen().color() : Qt::transparent);

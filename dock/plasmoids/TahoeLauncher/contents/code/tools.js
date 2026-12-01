@@ -11,6 +11,7 @@
 function fillActionMenu(i18n, actionMenu, actionList, favoriteModel, favoriteId) {
     // Accessing actionList can be a costly operation, so we don't
     // access it until we need the menu.
+    // 访问 actionList 可能开销较大，因此只在需要显示菜单时访问。
 
     var actions = createFavoriteActions(i18n, favoriteModel, favoriteId);
 
@@ -19,7 +20,7 @@ function fillActionMenu(i18n, actionMenu, actionList, favoriteModel, favoriteId)
             var actionListCopy = Array.from(actionList);
             var separator = { "type": "separator" };
             actionListCopy.push(separator);
-            // actionList = actions.concat(actionList); // this crashes Qt O.o
+            // actionList = actions.concat(actionList); // this crashes Qt O.o — 这样会导致 Qt 崩溃
             actionListCopy.push.apply(actionListCopy, actions);
             actionList = actionListCopy;
         } else {
@@ -64,6 +65,7 @@ function createFavoriteActions(i18n, favoriteModel, favoriteId) {
         var activities = favoriteModel.activities.activities;
 
         // Adding the item to link/unlink to all activities
+        // 添加用于关联或取消关联所有活动的菜单项。
 
         var linkedToAllActivities =
             !(linkedActivities.indexOf(":global") === -1);
@@ -86,6 +88,7 @@ function createFavoriteActions(i18n, favoriteModel, favoriteId) {
 
 
         // Adding items for each activity separately
+        // 为每个活动分别添加菜单项。
 
         var addActivityItem = function(activityId, activityName) {
             var linkedToThisActivity =
@@ -99,14 +102,17 @@ function createFavoriteActions(i18n, favoriteModel, favoriteId) {
                 actionId :
                     // If we are on all activities, and the user clicks just one
                     // specific activity, unlink from everything else
+                    // 如果已关联所有活动，而用户点击某个活动，就取消与其他活动的关联。
                     linkedToAllActivities ? "_kicker_favorite_set_to_activity" :
 
                     // If we are linked to the current activity, just unlink from
                     // that single one
+                    // 如果已关联当前活动，只取消与该活动的关联。
                     linkedToThisActivity ? "_kicker_favorite_remove_from_activity" :
 
                     // Otherwise, link to this activity, but do not unlink from
                     // other ones
+                    // 否则关联此活动，保留与其他活动的关联。
                     "_kicker_favorite_add_to_activity",
 
                 actionArgument : {
@@ -118,6 +124,7 @@ function createFavoriteActions(i18n, favoriteModel, favoriteId) {
         };
 
         // Adding the item to link/unlink to the current activity
+        // 添加用于关联或取消关联当前活动的菜单项。
 
         addActivityItem(favoriteModel.activities.currentActivity, i18n("On the Current Activity"));
 
@@ -127,6 +134,7 @@ function createFavoriteActions(i18n, favoriteModel, favoriteId) {
         });
 
         // Adding the items for each activity
+        // 为各个活动添加菜单项。
 
         activities.forEach(function(activityId) {
             addActivityItem(activityId, favoriteModel.activityNameForId(activityId));

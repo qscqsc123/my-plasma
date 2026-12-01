@@ -6,6 +6,7 @@
 */
 
 // 应用图标的右键菜单：窗口动作、固定、分隔线与 Dock 设置。
+// Application icon context menu for window actions, pinning, separators, and Dock settings.
 import QtQuick
 
 import org.kde.plasma.plasmoid
@@ -22,7 +23,7 @@ PlasmaExtras.Menu {
 
     required property var backend
     required property Mpris.Mpris2Model mpris2Source
-    required property /*QModelIndex*/var modelIndex
+    required property /*QModelIndex — 模型索引*/var modelIndex
 
     readonly property var atm: TaskManager.AbstractTasksModel
 
@@ -54,6 +55,7 @@ PlasmaExtras.Menu {
 
     Component.onCompleted: {
         // Cannot have "Connections" as child of PlasmaExtras.Menu.
+        // Connections 不能作为 PlasmaExtras.Menu 的子项。
         backend.showAllPlaces?.connect(showContextMenuWithAllPlaces);
     }
 
@@ -112,6 +114,7 @@ PlasmaExtras.Menu {
         }
 
         // We always have actions category.
+        // 操作分类始终存在。
         sections = sections.filter(section => section.actions.length > 0);
 
         sections.push({
@@ -121,14 +124,16 @@ PlasmaExtras.Menu {
         });
 
         // C++ can override section heading by returning a QString as first action
+        // C++ 可以将 QString 作为首个操作返回，以覆盖分区标题。
         sections.forEach((section) => {
             if (typeof section.actions[0] === "string") {
-                section.title = section.actions.shift(); // take first
+                section.title = section.actions.shift(); // take first — 取第一项
             }
         });
 
         // QMenu does not limit its width automatically. Even if we set a maximumWidth
         // it would just cut off text rather than eliding. So we do this manually.
+        // QMenu 不会自动限制宽度。即使设置 maximumWidth，它也只会截断文字，而不会显示省略号，因此在此手动处理。
         const textMetrics = Qt.createQmlObject("import QtQuick; TextMetrics {}", menu);
         textMetrics.elide = Qt.ElideRight;
         textMetrics.elideWidth = LayoutMetrics.maximumContextMenuTextWidth();
@@ -137,6 +142,7 @@ PlasmaExtras.Menu {
             if (section["actions"].length > 0 || section["group"] === "actions") {
                 // Don't add the "Actions" header if the menu has nothing but actions
                 // in it, because then it's redundant (all menus have actions)
+                // 如果菜单只有操作，就不用加“操作”标题：所有菜单都有操作，这个标题没有额外信息。
                 if (section.group !== "actions" || sections.length > 1) {
                     var sectionHeader = newMenuItem(menu);
                     sectionHeader.text = section["title"];
@@ -157,6 +163,7 @@ PlasmaExtras.Menu {
         });
 
         // Add Media Player control actions
+        // 添加媒体播放器的控制操作。
         const playerData = mpris2Source.playerForLauncherUrl(launcherUrl, get(TaskManager.AbstractTasksModel.AppPid));
 
         if (playerData && playerData.canControl && !(get(TaskManager.AbstractTasksModel.WinIdList) !== undefined && get(TaskManager.AbstractTasksModel.WinIdList).length > 1)) {
@@ -174,8 +181,10 @@ PlasmaExtras.Menu {
 
             menuItem = menu.newMenuItem(menu);
             // PlasmaCore Menu doesn't actually handle icons or labels changing at runtime...
+            // PlasmaCore 的菜单实际上不支持运行时更改图标或标签……
             menuItem.text = Qt.binding(() => {
                 // if CanPause, toggle the menu entry between Play & Pause, otherwise always use Play
+                // 如果 CanPause 为真，菜单项在播放与暂停间切换；否则始终显示播放。
                 return playing && playerData.canPause ? i18nc("Pause playback", "暂停") : i18nc("Start playback", "播放");
             });
             menuItem.icon = Qt.binding(() => {
@@ -217,12 +226,14 @@ PlasmaExtras.Menu {
 
             // Technically media controls and audio streams are separate but for the user they're
             // semantically related, don't add a separator in between.
+            // 媒体控制和音频流在实现上互相独立，但用户会把它们视为相关功能，因此中间不加分隔线。
             if (!(menu.visualParent as Task).hasAudioStream) {
                 menu.addMenuItem(newSeparator(menu), startNewInstanceItem);
             }
 
             // If we don't have a window associated with the player but we can quit
             // it through MPRIS we'll offer a "Quit" option instead of "Close"
+            // 播放器没有关联窗口但可通过 MPRIS 退出时，提供“退出”而不是“关闭”。
             if (!closeWindowItem.visible && playerData.canQuit) {
                 menuItem = menu.newMenuItem(menu);
                 menuItem.text = i18nc("Quit media player app", "退出播放器");
@@ -238,6 +249,7 @@ PlasmaExtras.Menu {
 
             // If we don't have a window associated with the player but we can raise
             // it through MPRIS we'll offer a "Restore" option
+            // 播放器没有关联窗口但可通过 MPRIS 调至前台时，提供“恢复”选项。
             if (get(TaskManager.AbstractTasksModel.IsLauncher) && !startNewInstanceItem.visible && playerData.canRaise) {
                 menuItem = menu.newMenuItem(menu);
                 menuItem.text = i18nc("Open or bring to the front window of media player app", "恢复播放器窗口");
@@ -256,6 +268,7 @@ PlasmaExtras.Menu {
         // is actually playing sound.
         // This way you can unmute, e.g. a telephony app, even after the conversation has ended,
         // so you still have it ringing later on.
+        // 只要应用有音频流，无论它是否正在播放都允许静音或取消静音。例如可以在通话结束后取消电话应用的静音，以免错过下次来电铃声。
         if ((menu.visualParent as Task).hasAudioStream) {
             const muteItem = menu.newMenuItem(menu);
             muteItem.checkable = true;
@@ -419,7 +432,7 @@ PlasmaExtras.Menu {
                     return menu.visualParent && menu.get(TaskManager.AbstractTasksModel.Activities).length === 0;
                 });
                 menuItem.toggled.connect(checked => {
-                    let newActivities = []; // will cast to an empty QStringList i.e all activities
+                    let newActivities = []; // will cast to an empty QStringList i.e all activities — 转换为空 QStringList，表示所有活动
                     if (!checked) {
                         newActivities = [activityInfo.currentActivity];
                     }
@@ -464,6 +477,7 @@ PlasmaExtras.Menu {
                     const onActivities = menu.get(TaskManager.AbstractTasksModel.Activities);
 
                     // if the task is on a single activity, don't insert a "move to" item for that activity
+                    // 如果任务只在一个活动中，不为该活动添加“移动到”菜单项。
                     if (onActivities.length === 1 && onActivities[0] === activityId) {
                         continue;
                     }

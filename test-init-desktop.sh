@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # 在独立 D-Bus、虚拟显示器和临时 XDG 目录下验证；不接触实际桌面。
+# Test on a separate D-Bus session with a virtual display and temporary XDG directories to leave the live desktop untouched.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
@@ -21,6 +22,7 @@ shift 2
 [[ $XDG_RUNTIME_DIR == "$sandbox/runtime" && $XDG_CONFIG_HOME == "$sandbox/config" ]]
 
 # 可选：用可分发目录测试各自安装；分别检查安装器没有写入另一组件。
+# Optionally test each install from its distributable directory and verify that neither installer writes the other component.
 if [[ ${1:-} == --components ]]; then
     shift
     bash "$root/dock/install.sh"
@@ -47,6 +49,7 @@ gdbus wait --session --timeout 25 org.kde.plasmashell
 
 evaluate() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
 # 即使发行版不给新帐号创建面板，也用一条普通面板测试替换保护。
+# Use a regular panel to test replacement protection even if the distribution creates no panels for a new account.
 before=$(evaluate 'if (!panels().length) { var p = new Panel; p.location = "bottom"; } print(panels().length);')
 [[ $before =~ ^[1-9][0-9]*$ ]]
 bash "$root/init-desktop.sh" --check "$@"
@@ -65,6 +68,7 @@ bash "$root/init-desktop.sh" "$@"
 [[ $(evaluate "$inspect") == "$layout" ]]
 
 # 重启 Shell，确认保存的顺序和面板属性不只在当前进程内有效。
+# Restart Plasma Shell to verify that the saved order and panel properties persist across processes.
 kill "$shell"
 wait "$shell" || true
 plasmashell >>"$sandbox/plasmashell.log" 2>&1 &
@@ -135,11 +139,13 @@ PY
 
 if [[ ${1:-} == --with-kwin ]]; then
     # Bridge 从插件本体读取默认规则，初始化无需创建个人配置。
+    # Bridge reads its default rules from the plugin itself, so initialization needs no per-user configuration file.
     [[ ! -e $XDG_CONFIG_HOME/kos/window-buttons.json ]]
     [[ $(qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded kos_bridge) == true ]]
 fi
 
 # 「添加面板」入口独立于初始化脚本，也必须能加载隐藏的 Dock 应用区。
+# The Add Panel entry works independently of initialization and must also load the hidden Dock applet.
 template=$(evaluate '
     var existing = panels().map(function (p) { return p.id; });
     loadTemplate("org.plasma_desktop.dockpanel");

@@ -8,6 +8,7 @@
 pragma ComponentBehavior: Bound
 
 // 单个任务委托：应用图标、运行状态、悬停反馈和窗口交互。
+// Delegate for a single task, including its application icon, running state, hover feedback, and window interactions.
 import QtQuick
 import QtQuick.Layouts
 
@@ -29,6 +30,7 @@ PlasmaCore.ToolTipArea {
     // To achieve a bottom-to-top layout on vertical panels, the task manager
     // is rotated by 180 degrees(see main.qml). This makes the tasks rotated,
     // so un-rotate them here to fix that.
+    // 为让垂直面板自下而上排列，任务管理器旋转了 180 度（见 main.qml）。任务也随之旋转，因此在此反向旋转恢复朝向。
     rotation: Plasmoid.configuration.reverseMode && (tasksRoot ? tasksRoot.vertical : false) ? 180 : 0
 
     readonly property real targetZoomFactor: (!inPopup && tasksRoot) ? tasksRoot.magnificationFactorForIndex(index) : 0.0
@@ -86,7 +88,7 @@ PlasmaCore.ToolTipArea {
 
     required property var model
     required property int index
-    required property /*main.qml*/ Item tasksRoot
+    required property /*main.qml — Dock 入口中的根项*/ Item tasksRoot
 
     readonly property TaskManager.TasksModel tasksModel: tasksRoot.tasksModel
     readonly property var backend: tasksRoot.backend
@@ -129,22 +131,26 @@ PlasmaCore.ToolTipArea {
         let att = false;
         try {
             // 1. Direct property check on model
+            // 1. 直接检查模型属性。
             if (task.model && task.model.IsDemandingAttention) {
                 att = true;
             }
 
             // 2. Query model role on task's own index
+            // 2. 用任务自身的索引查询模型角色。
             const mIdx = task.modelIndex();
             if (!att && mIdx) {
                 att = Boolean(tasksModel.data(mIdx, TaskManager.AbstractTasksModel.IsDemandingAttention));
             }
 
             // 3. Smart launcher urgency
+            // 3. 检查智能启动器的紧急提示状态。
             if (!att && task.smartLauncherItem && task.smartLauncherItem.urgent) {
                 att = true;
             }
 
             // 4. Query child tasks if grouped
+            // 4. 如果已分组，查询子任务。
             if (!att && mIdx) {
                 const count = tasksModel.rowCount(mIdx);
                 for (let i = 0; i < count; ++i) {
@@ -157,6 +163,7 @@ PlasmaCore.ToolTipArea {
             }
         } catch (e) {
             // Guard against unready indexes
+            // 防止访问尚未就绪的索引。
         }
 
         hasAttention = att;
@@ -267,7 +274,7 @@ PlasmaCore.ToolTipArea {
         if (model.IsGroupParent) {
             switch (Plasmoid.configuration.groupedTaskVisualization) {
             case 0:
-                break; // Use the default description
+                break; // Use the default description — 使用默认描述
             case 1: {
                 return `${i18nc("@info:usagetip %1 task name", "Show Task tooltip for %1", model.display)}; ${smartLauncherDescription}`;
             }
@@ -276,6 +283,7 @@ PlasmaCore.ToolTipArea {
                     return `${i18nc("@info:usagetip %1 task name", "Show windows side by side for %1", model.display)}; ${smartLauncherDescription}`;
                 }
                 // fallthrough
+                // 继续执行下一个分支。
             }
             default:
                 return `${i18nc("@info:usagetip %1 task name", "Open textual list of windows for %1", model.display)}; ${smartLauncherDescription}`;
@@ -288,6 +296,7 @@ PlasmaCore.ToolTipArea {
     Accessible.onPressAction: leftTapHandler.leftClick()
 
     // Plasma 打开窗口前先绑定当前任务，避免先显示空白提示。
+    // Bind the current task before Plasma opens the window so the tooltip is populated on first display.
     onAboutToShow: updateMainItemBindings()
 
     onToolTipVisibleChanged: toolTipVisible => {
@@ -353,6 +362,7 @@ PlasmaCore.ToolTipArea {
 
     onHighlightedChanged: {
         // ensure it doesn't get stuck with a window highlighted
+        // 避免窗口一直停留在高亮状态。
         tasksRoot.cancelHighlightWindows();
     }
 
@@ -423,6 +433,7 @@ PlasmaCore.ToolTipArea {
         }
         // Create item on demand instead of using Loader to reduce memory consumption,
         // because only a few applications have audio streams.
+        // 只有少数应用有音频流，按需创建此项比使用 Loader 更省内存。
         const component = Qt.createComponent("AudioStream.qml");
         audioStreamIcon = component.createObject(task);
         component.destroy();
@@ -450,7 +461,7 @@ PlasmaCore.ToolTipArea {
         }
     }
 
-    function modelIndex(): /*QModelIndex*/ var {
+    function modelIndex(): /*QModelIndex — 模型索引*/ var {
         return inPopup
             ? tasksModel.makeModelIndex(groupDialog.visualParent.index, index)
             : tasksModel.makeModelIndex(index);
@@ -467,6 +478,7 @@ PlasmaCore.ToolTipArea {
             // When the task just appeared (e.g. virtual desktop switch), show the audio indicator
             // right away. Only when audio streams change during the lifetime of this task, delay
             // showing that to avoid distraction.
+            // 任务刚出现时（例如切换虚拟桌面），立即显示音频指示器。仅在任务存在期间音频流发生变化时延迟显示，以免分散注意力。
             delayAudioStreamIndicator = !!args.delay;
         }
 
@@ -477,6 +489,7 @@ PlasmaCore.ToolTipArea {
         }
 
         // Check appid first for app using portal
+        // 对使用门户的应用，先检查应用 ID。
         // https://docs.pipewire.org/page_portal.html
         var streams = pa.streamsForAppId(task.appId);
         if (!streams.length) {
@@ -488,6 +501,7 @@ PlasmaCore.ToolTipArea {
                 // a PID to an audio stream window. Otherwise if you have two instances of
                 // an application, one playing and the other not, it will look up appName
                 // for the non-playing instance and erroneously show an indicator on both.
+                // 只有始终无法将 PID 对应到音频流窗口时，才回退到按 appName 匹配。否则在同一应用有两个实例且只有一个播放时，未播放的实例也会按名称匹配，导致两个实例都错误地显示指示器。
                 if (!pa.hasPidMatch(model.AppName)) {
                     streams = pa.streamsForAppName(model.AppName);
                 }
@@ -510,7 +524,7 @@ PlasmaCore.ToolTipArea {
             return;
         }
 
-        mainItem.blockingUpdates = (mainItem.isGroup !== model.IsGroupParent); // BUG 464597 Force unload the previous component
+        mainItem.blockingUpdates = (mainItem.isGroup !== model.IsGroupParent); // BUG 464597 Force unload the previous component — 强制卸载前一个组件
 
         mainItem.parentTask = this;
         mainItem.rootIndex = tasksModel.makeModelIndex(index, -1);
@@ -538,7 +552,7 @@ PlasmaCore.ToolTipArea {
 
     Connections {
         target: pulseAudio.item
-        ignoreUnknownSignals: true // Plasma-PA might not be available
+        ignoreUnknownSignals: true // Plasma-PA might not be available — Plasma-PA 可能不可用
         function onStreamsChanged(): void {
             task.updateAudioStreams({delay: true})
         }
@@ -552,6 +566,7 @@ PlasmaCore.ToolTipArea {
         onLongPressed: {
             // When we're a launcher, there's no window controls, so we can show all
             // places without the menu getting super huge.
+            // 启动器没有窗口控制项，因此可以显示所有位置，而不会让菜单过长。
             if (task.model.IsLauncher) {
                 task.showContextMenu({showAllPlaces: true})
             } else {
@@ -615,7 +630,7 @@ PlasmaCore.ToolTipArea {
         acceptedButtons: Qt.RightButton
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
         enabled: task.inPopup
-        gesturePolicy: TapHandler.WithinBounds // Release grab when menu appears
+        gesturePolicy: TapHandler.WithinBounds // Release grab when menu appears — 菜单出现时释放输入抓取
         onPressedChanged: if (pressed) contextMenuTimer.start()
     }
 
@@ -691,6 +706,7 @@ PlasmaCore.ToolTipArea {
         prefix: isHovered ? TaskTools.taskPrefixHovered(basePrefix, Plasmoid.location) : TaskTools.taskPrefix(basePrefix, Plasmoid.location)
 
         // Avoid repositioning delegate item after dragFinished
+        // 避免在 dragFinished 后重新定位委托项。
         DragHandler {
             id: dragHandler
             grabPermissions: PointerHandler.CanTakeOverFromHandlersOfDifferentType
@@ -699,6 +715,7 @@ PlasmaCore.ToolTipArea {
                 // This is modifying the value in the panel containment that
                 // inhibits accepting drag and drop, so that we don't accidentally
                 // drop the task on this panel.
+                // 修改面板容器中的值以阻止它接受拖放，避免把任务意外放回此面板。
                 let item = this;
                 while (item.parent) {
                     item = item.parent;
@@ -713,6 +730,7 @@ PlasmaCore.ToolTipArea {
                     icon.grabToImage(result => {
                         if (!dragHandler.active) {
                             // BUG 466675 grabToImage is async, so avoid updating dragSource when active is false
+                            // 问题 466675。grabToImage 是异步的，因此 active 为 false 时应避免更新 dragSource。
                             return;
                         }
                         setRequestedInhibitDnd(true);
@@ -793,6 +811,7 @@ PlasmaCore.ToolTipArea {
         states: [
             // Using a state transition avoids a binding loop between label.visible and
             // the text label margin, which derives from the icon width.
+            // 使用状态转换，避免 label.visible 与由图标宽度决定的文本标签边距形成绑定循环。
             State {
                 name: "standalone"
                 when: !label.visible && task.parent
@@ -871,6 +890,7 @@ PlasmaCore.ToolTipArea {
         loops: Animation.Infinite
 
         // Ascend to peak
+        // 上升至最高点。
         NumberAnimation {
             target: bounceTranslate
             property: tasksRoot.vertical ? "x" : "y"
@@ -879,6 +899,7 @@ PlasmaCore.ToolTipArea {
             easing.type: Easing.OutCubic
         }
         // Descend to base
+        // 回落至基线。
         NumberAnimation {
             target: bounceTranslate
             property: tasksRoot.vertical ? "x" : "y"
@@ -887,6 +908,7 @@ PlasmaCore.ToolTipArea {
             easing.type: Easing.InQuad
         }
         // Elastic rebound
+        // 弹性回弹。
         NumberAnimation {
             target: bounceTranslate
             property: tasksRoot.vertical ? "x" : "y"
@@ -895,6 +917,7 @@ PlasmaCore.ToolTipArea {
             easing.type: Easing.OutQuad
         }
         // Settle back to base
+        // 回到基线并稳定下来。
         NumberAnimation {
             target: bounceTranslate
             property: tasksRoot.vertical ? "x" : "y"
@@ -903,6 +926,7 @@ PlasmaCore.ToolTipArea {
             easing.type: Easing.InQuad
         }
         // Rest pause before next bounce
+        // 下次弹跳前短暂停顿。
         PauseAnimation {
             duration: 280
         }
@@ -931,6 +955,7 @@ PlasmaCore.ToolTipArea {
         }
 
         // 使用图标的动画位移，缩放或弹跳时也保持固定间距。
+        // Use the icon's animated offset to keep the spacing fixed while it scales or bounces.
         transform: Translate {
             x: bounceTranslate.x + hoverTranslate.x
             y: bounceTranslate.y + hoverTranslate.y
@@ -959,6 +984,7 @@ PlasmaCore.ToolTipArea {
 
         anchors {
             // Horizontal dock: center vertically in capsule, position at left + dividerSpan/2
+            // 水平 Dock 在胶囊形背景内垂直居中，横坐标为左边缘加 dividerSpan/2。
             verticalCenter: !tasksRoot.vertical ? parent.verticalCenter : undefined
             left: !tasksRoot.vertical && !task.dividerOnRight ? parent.left : undefined
             leftMargin: !tasksRoot.vertical ? Math.round(tasksRoot.dividerSpan / 2) : 0
@@ -966,6 +992,7 @@ PlasmaCore.ToolTipArea {
             rightMargin: Math.round(tasksRoot.dividerSpan / 2)
 
             // Vertical dock: center horizontally in capsule, position at top + dividerSpan/2
+            // 垂直 Dock 在胶囊形背景内水平居中，纵坐标为上边缘加 dividerSpan/2。
             horizontalCenter: tasksRoot.vertical ? parent.horizontalCenter : undefined
             top: tasksRoot.vertical ? parent.top : undefined
             topMargin: tasksRoot.vertical ? Math.round(tasksRoot.dividerSpan / 2) : 0
@@ -995,10 +1022,12 @@ PlasmaCore.ToolTipArea {
         // The accessible item of this element is only used for debugging
         // purposes, and it will never gain focus (thus it won't interfere
         // with screenreaders).
+        // 此元素的无障碍项仅用于调试，永远不会获得焦点，因此不会干扰屏幕阅读器。
         Accessible.ignored: !visible
         Accessible.name: parent.Accessible.name + "-labelhint"
 
         // use State to avoid unnecessary re-evaluation when the label is invisible
+        // 使用 State，避免标签不可见时发生不必要的重复求值。
         states: State {
             name: "labelVisible"
             when: label.visible

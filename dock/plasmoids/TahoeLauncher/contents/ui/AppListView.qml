@@ -29,13 +29,15 @@ ListView {
 
 	property bool showSectionSeparator: true
 
-	property bool showScrollbar: true // Used to hide scrollbar in AppCategorySwitcher
+	property bool showScrollbar: true // Used to hide scrollbar in AppCategorySwitcher — 用于在 AppCategorySwitcher 中隐藏滚动条
 
 	// This helps to prevent list focus back to cursor position when search changes
+	// 防止搜索内容变化时列表焦点跳回指针位置。
 	property var interceptedPosition: null
 	property bool blockingHoverFocus: false
 
     // This helps to prevent focus getting back to cursor position when navigating through the list
+	// 防止在列表中导航时焦点跳回指针位置。
     property bool movedWithKeyboard: false
     property bool movedWithWheel: false
 
@@ -48,10 +50,12 @@ ListView {
     boundsBehavior: Flickable.StopAtBounds
     // default keyboard navigation doesn't allow focus reasons to be used
     // and eats up/down key events when at the beginning or end of the list.
+	// 默认键盘导航无法指定焦点变更原因，而且会在列表首尾吞掉上下方向键事件。
     keyNavigationEnabled: false
     keyNavigationWraps: false
 
     // This is actually needed. The highlight will animate from thin to wide otherwise.
+	// 此设置不可省略，否则高亮会从窄到宽播放动画。
     highlightResizeDuration: 0
     highlightMoveDuration: 50
 
@@ -98,12 +102,13 @@ ListView {
 		target: listView
 		filterMouseEvents: true
 		// `20 * Qt.styleHints.wheelScrollLines` is the default speed.
+				// 默认滚动速度为 `20 * Qt.styleHints.wheelScrollLines`。
 		horizontalStepSize: 20 * Qt.styleHints.wheelScrollLines
 		verticalStepSize: 20 * Qt.styleHints.wheelScrollLines
 
 		onWheel: wheel => {
 
-			if (wheel.angleDelta.y !== 0) { // This provides horizontal scrolling
+						if (wheel.angleDelta.y !== 0) { // This provides horizontal scrolling — 用于实现水平滚动
 				listView.flick(wheel.angleDelta.y * 15, 0);
 			}
 
@@ -126,6 +131,7 @@ ListView {
     // Used to block hover events temporarily after using keyboard navigation.
     // If you have one hand on the touch pad or mouse and another hand on the keyboard,
     // it's easy to accidentally reset the highlight/focus position to the mouse position.
+	// 键盘导航后暂时屏蔽悬停事件。一手操作触控板或鼠标、另一手操作键盘时，很容易误将高亮或焦点重置到指针位置。
     Timer {
 		id: movedWithKeyboardTimer
 		interval: 200
@@ -189,6 +195,7 @@ ListView {
 				targetY = targetY - height + 1
 				targetIndex = indexAt(targetX, targetY)
 				// TODO: Find a more efficient, but accurate way to do this
+								// 待办：找出更高效且同样准确的做法。
 				while (targetIndex === -1) {
 					targetY += 1
 					targetIndex = indexAt(targetX, targetY)
@@ -200,6 +207,7 @@ ListView {
 				targetY = targetY + height - 1
 				targetIndex = indexAt(targetX, targetY)
 				// TODO: Find a more efficient, but accurate way to do this
+								// 待办：找出更高效且同样准确的做法。
 				while (targetIndex === -1) {
 					targetY -= 1
 					targetIndex = indexAt(targetX, targetY)
@@ -208,7 +216,7 @@ ListView {
 				focusCurrentItem(event, Qt.TabFocusReason)
 			} break
 			case Qt.Key_Return:
-				/* Fall through*/
+								/* Fall through — 继续执行下一个分支 */
 			case Qt.Key_Enter:
 				listView.currentItem.trigger();
 				listView.currentItem.forceActiveFocus(Qt.ShortcutFocusReason);

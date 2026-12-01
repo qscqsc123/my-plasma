@@ -5,6 +5,7 @@
 */
 
 // 排列任务图标及其委托，按 Dock 方向调整布局。
+// Arrange task icons and their delegates according to the Dock's orientation.
 import QtQuick
 import QtQuick.Layouts
 

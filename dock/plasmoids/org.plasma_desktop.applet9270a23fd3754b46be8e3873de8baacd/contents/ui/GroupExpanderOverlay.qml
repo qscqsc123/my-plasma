@@ -5,6 +5,7 @@
 */
 
 // 在任务图标上提示它代表一组窗口，而非单个窗口。
+// Indicate on the task icon that it represents a group of windows.
 import QtQuick
 
 import org.kde.plasma.core as PlasmaCore

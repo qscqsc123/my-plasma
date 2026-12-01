@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 
 // 调整原生任务图标尺寸，不替换任务模型或交互。
+// Resize native task icons while retaining the task model and interactions.
 import QtQuick
 import QtQuick.Effects
 import QtQml.Models

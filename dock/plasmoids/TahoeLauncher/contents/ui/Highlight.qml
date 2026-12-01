@@ -7,13 +7,16 @@ Rectangle {
     id: highlight
     /*!
     This property holds whether the control is hovered.
+    此属性表示鼠标是否悬停在控件上。
 
     This is set automatically when used in a ListView and GridView.
+    在 ListView 或 GridView 中使用时会自动设置此属性。
     */
     property bool hovered: ListView.view !== null || GridView.view !== null
 
     /*!
       This property holds whether the highlight has a pressed appearance.
+    此属性决定高亮是否呈现按下的外观。
      */
     property bool pressed: false
 
@@ -21,6 +24,7 @@ Rectangle {
       \qmlproperty int Highlight::marginHints
 
       This property holds the margin hints used by the background.
+    此属性提供背景使用的边距提示。
     */
     property alias marginHints: background.margins
 
@@ -28,12 +32,14 @@ Rectangle {
       This property holds whether the item is active. True by default. Set it to
       false to visually mark an item that's in the "current item" or "selected"
       state but is not currently being hovered.
+    此属性表示该项是否处于活动状态，默认为 true。将其设为 false，可在视觉上标识当前项或已选中但未被悬停的项。
      */
     property bool active: true
 
     /*!
       This property holds whether the item should not show a background. False by default. Set it to
       true to visually hide the background, mainly used when glow is enabled in plasmoid config
+    此属性决定是否隐藏背景，默认为 false。将其设为 true 可隐藏背景，主要用于小组件配置启用发光时。
      */
     property bool hideBg: true
 
@@ -48,6 +54,7 @@ Rectangle {
     clip: true
 
     // apply rounded corners mask
+    // 应用圆角遮罩。
     layer.enabled: true
     layer.effect: OpacityMask {
         maskSource: Rectangle {

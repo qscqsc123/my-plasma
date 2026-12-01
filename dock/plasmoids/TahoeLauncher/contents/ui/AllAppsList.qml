@@ -59,6 +59,7 @@ ColumnLayout {
 
 		function onShowAllAppsChanged() {
 			// We can't show favorites/recent apps categorized
+						// 收藏和最近使用的应用不能按类别显示。
 			if(showItemsCategorized) {
 				plasmoid.configuration.showAllAppsCategorized = false;
 				plasmoid.configuration.showAllAppsInList = true;

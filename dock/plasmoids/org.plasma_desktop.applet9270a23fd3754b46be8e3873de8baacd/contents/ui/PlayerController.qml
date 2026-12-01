@@ -11,6 +11,7 @@
 pragma ComponentBehavior: Bound
 
 // 媒体控制界面：让任务预览能操作关联播放器。
+// Media controls for operating the associated player from a task preview.
 import QtQuick
 import QtQuick.Layouts
 

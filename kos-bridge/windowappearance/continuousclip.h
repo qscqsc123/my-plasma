@@ -18,7 +18,7 @@ namespace KOS::WindowAppearance
 struct ContinuousStyle
 {
     QSizeF size;
-    qreal radius = 0; // tangent extent, after size clamp
+    qreal radius = 0; // tangent extent, after size clamp 按窗口尺寸约束后的切点距离。
     qreal smoothness = 0;
     qreal stroke = 0;
     qreal frameWidth = 0;
@@ -40,6 +40,8 @@ struct ContinuousStyle
 // compositor never drew (occluded or off screen) stay marked uncaptured and
 // are filled in when they become visible again. Arc mode continues to use
 // native scene rounding without redirection.
+// 一张源纹理包含客户端内容和装饰。变形动画的捕获也会绘入 KOS 按钮，因为按钮会随窗口一起变形。静止帧则把面板绘为叠加层，因此面板和取色变化不会使纹理失效。
+// 按客户端损伤区域更新纹理，将 drawWindow 的设备坐标区域映射回源纹理坐标，仅清除并重绘对应区域。合成器尚未绘制的部分（被遮挡或位于屏幕外）保持未捕获状态，重新可见时再补齐。圆弧模式继续使用原生场景圆角，无需重定向绘制。
 class ContinuousClip : public KWin::Effect
 {
 public:
@@ -74,16 +76,20 @@ private:
         std::shared_ptr<KWin::ItemEffect> effect;
         // The whole texture must be repainted (new texture, geometry change,
         // invalidation raised by the effect itself).
+        // 新纹理、几何变化或特效主动触发失效时，必须重绘整张纹理。
         bool fullDirty = true;
         // Client damage was reported, but the compositor has not yet drawn
         // every affected area (occluded/off-screen parts wait for a draw).
+        // 已收到客户端损伤通知，但合成器尚未绘制所有受影响区域。被遮挡或位于屏幕外的部分要等到后续绘制时处理。
         bool damaged = false;
         // Source-device areas refreshed since `damaged` was raised. A draw
         // outside this union has never been captured since the damage and is
         // therefore repainted when it becomes visible.
+        // 自 `damaged` 置位后已刷新的源设备坐标区域。并集外的区域自损伤发生后尚未捕获，可见时重新绘制。
         KWin::Region captured;
         // Bumped by every invalidation. A draw that raced with one must not
         // record its (possibly stale) capture as covering the new damage.
+        // 每次失效时递增。与失效交错的绘制不能把可能已过期的捕获算作覆盖了新的损伤。
         quint64 epoch = 0;
         qreal sourceScale = 0;
         QPointF sourceOrigin;
@@ -106,6 +112,7 @@ private:
     // The style-only 9-slice mask. All entries describe the same contour math
     // as the shader above, evaluated once on the CPU and shared by every
     // window that uses the same style.
+    // 九宫格蒙版仅取决于样式。各项与上面着色器的轮廓计算一致，在 CPU 上计算一次，由相同样式的所有窗口共享。
     struct MaskKey {
         qreal radius = 0;
         qreal exponent = 0;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // 主屏预设，由 init-desktop.sh 交给 Plasma 执行，不依赖旧机的实例编号。
+// Primary-screen preset passed to Plasma by init-desktop.sh, independent of instance IDs on the old machine.
 (function () {
     var dockPanel = "org.plasma_desktop.dockcontainment";
     var dockApplet = "org.plasma_desktop.applet9270a23fd3754b46be8e3873de8baacd";
@@ -11,12 +12,14 @@
     var dockWidgets = ["TahoeLauncher", dockApplet, "org.kde.plasma.trash"];
 
     // 固定项按显示顺序；preferred:// 由新机的默认应用设置解析。
+    // Pinned entries are in display order. The new machine resolves preferred:// using its default application settings.
     var launchers = ["applications:systemsettings.desktop", "preferred://filemanager",
         "applications:wechat.desktop", "applications:qq.desktop", "preferred://browser",
         "applications:vscode-agents.desktop", "applications:com.microsoft.VSCode.desktop",
         "applications:steam.desktop"];
 
     // 收纳顺序与强制收起是两件事：其余项目仍由 KDE 决定何时显示。
+    // Collection order is independent of forced hiding. KDE still decides when to show the other items.
     var hiddenTrayItems = ["org.kde.kdeconnect", "org.kde.plasma.bluetooth",
         "org.kde.plasma.clipboard", "jietuba-linux", "org.kde.plasma.brightness"];
     var collectionOrder = ["org.kde.plasma.notifications", "org.kde.plasma.manage-inputmethod",
@@ -51,6 +54,7 @@
 
     function report(status, message) {
         // evaluateScript 将多次 print 直接拼接，不会自动添加换行。
+        // evaluateScript concatenates successive print calls without inserting newlines.
         print(status + "\n" + (message ? message + "\n" : ""));
     }
 
@@ -68,6 +72,7 @@
         return;
     }
     // 只有完整的一对已标记面板才视为初始化过；不覆盖后续手动调整。
+    // Only a complete pair of marked panels counts as initialized. Preserve later manual adjustments.
     if (initialized) {
         report("MY_PLASMA_UNCHANGED", "已有这套预设，保留当前面板和手动调整。");
         return;
@@ -89,11 +94,13 @@
         if (panel && panel.id) { created.push(panel); }
         if (!panel || !panel.id || panel.type !== type) { throw new Error("无法创建面板：" + type); }
         // Plasma 用 0 表示本次会话的主屏；不保存具体输出名称或 UUID。
+        // Plasma uses 0 for the session's primary screen. No output name or UUID is stored.
         panel.screen = 0;
         return panel;
     }
     try {
         // 顶栏：原生组件，铺满顶部，样式由最后一个小组件接管。
+        // The top panel spans the top edge with native widgets. The last widget applies the style.
         var top = makePanel("org.kde.panel");
         top.location = "top";
         top.alignment = "left";
@@ -118,13 +125,15 @@
         });
 
         // Dock：由原生面板停靠，应用区负责玻璃背景和图标布局。
+        // The native panel docks to the screen edge. The Dock applet draws the glass background and lays out the icons.
         var dock = makePanel(dockPanel);
         dock.location = "bottom";
         dock.alignment = "center";
         // 新面板的视图可能已处于居中状态，设置相同值不会写入磁盘。
+        // A new panel view may already be centered. Setting the same value does not save it to disk.
         var views = new ConfigFile("plasmashellrc", "PlasmaViews");
         var dockView = new ConfigFile(views, "Panel " + dock.id);
-        dockView.writeEntry("alignment", 132); // Qt::AlignCenter
+        dockView.writeEntry("alignment", 132); // Qt::AlignCenter | Center alignment / 居中对齐。
         dock.lengthMode = "fit";
         dock.floating = true;
         dock.hiding = "dodgewindows";
@@ -139,6 +148,7 @@
         write(dock, ["MyPlasma"], {role: "dock"});
     } catch (error) {
         // 两条新面板都建立后才删旧面板；配置失败时只清理本次创建的面板。
+        // Remove the old panels after both new ones are ready. If configuration fails, remove only the panels created in this run.
         created.forEach(function (panel) { panel.remove(); });
         report("MY_PLASMA_ERROR", String(error));
         return;

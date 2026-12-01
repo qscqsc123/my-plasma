@@ -35,6 +35,7 @@ auto createDisplay(EGLDisplay handle)
 QColor readPixel(KWin::GLTexture *texture)
 {
     // Test oracle only: production never reads or waits for this color on CPU.
+    // 仅用于判定测试结果。生产代码不会在 CPU 端读回或等待此颜色。
     KWin::GLFramebuffer fbo(texture);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo.handle());
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
@@ -104,6 +105,8 @@ int main(int argc, char **argv)
         const QSize size = transform.map(logicalSize);
         // Use uploadable GL storage for test pixels. KWin's allocator can use
         // EGLImage-backed render storage which rejects CPU subimage uploads.
+        // 测试像素使用支持上传的 GL 存储。KWin 的分配器可能使用由 EGLImage 支持的
+        // 渲染存储，无法从 CPU 上传子图像。
         GLuint sourceId = 0;
         glGenTextures(1, &sourceId);
         glBindTexture(GL_TEXTURE_2D, sourceId);
@@ -118,6 +121,7 @@ int main(int argc, char **argv)
                 auto *p = pixels.data() + (y * size.width() + x) * 4;
                 // Black, light, colored and WeChat-like near-opaque titlebars.
                 // Glyph outliers must not replace the median RGB.
+                // 覆盖黑色、浅色、彩色和类似微信的近不透明标题栏。字形中的离群像素不能取代 RGB 中位数。
                 const int base = frame == 0 ? 0 : frame == 1 ? 230 : frame == 2 ? 42 : 223;
                 p[0] = uchar(base + (x % 3));
                 p[1] = uchar(base + (y % 3));
@@ -185,6 +189,8 @@ int main(int argc, char **argv)
                 CHECK(value == GL_NONE);
                 // Draw the cover in this same command stream, before any CPU
                 // read or subsequent frame. Read only the finished panel pixel.
+                // 在同一命令流中先绘制覆盖层，之后才执行 CPU 读回或处理下一帧。
+                // 只读回最终的面板像素。
                 CHECK(paintPanel(tint, true, Qt::transparent) == expected);
                 CHECK(paintPanel(tint, false, Qt::transparent) == QColor(Qt::red));
                 CHECK(glGetError() == GL_NO_ERROR);
@@ -209,6 +215,7 @@ int main(int argc, char **argv)
     }
     // A transparent gutter is not black; both cover and lights fail closed
     // until a real color (or a previously validated fallback) is available.
+    // 透明留白没有黑色背景。在获得真实颜色或先前验证过的备用颜色之前，覆盖层和按钮灯都不绘制。
     auto transparent = KWin::GLTexture::allocate(GL_RGBA8, QSize(32, 4));
     KWin::GLFramebuffer emptyFbo(transparent.get());
     KWin::RenderTarget emptyTarget(&emptyFbo);
@@ -237,6 +244,8 @@ int main(int argc, char **argv)
 
     // WeChat's measured RGBA(223,223,223,254) must produce an opaque 224 tint
     // and visible lights. A second level of alpha loss still fails closed.
+    // 微信实测的 RGBA(223,223,223,254) 应产生不透明的 224 色值和可见的按钮灯。
+    // Alpha 再降低一级时仍应停止绘制。
     for (int alpha : {253, 254, 255}) {
         glBindFramebuffer(GL_FRAMEBUFFER, emptyFbo.handle());
         glDisable(GL_SCISSOR_TEST);
@@ -255,6 +264,8 @@ int main(int argc, char **argv)
 
     // Multiple windows reuse one scratch color. Queue both panels before any
     // CPU read to prove a later window cannot recolor an earlier draw.
+    // 多个窗口复用同一临时颜色。在 CPU 读回前将两个面板的绘制都排入队列，
+    // 验证后绘制的窗口无法改变先前面板的颜色。
     const auto blackPanel = drawPanel(tint, true, Qt::transparent);
     glBindFramebuffer(GL_FRAMEBUFFER, emptyFbo.handle());
     const GLfloat white[4] = {1, 1, 1, 1};
@@ -270,13 +281,13 @@ int main(int argc, char **argv)
     glScissor(0, 0, 32, 1);
     glClearBufferfv(GL_COLOR, 0, zero);
     CHECK(tint.update(emptyTarget, QRect(0, 0, 32, 4)));
-    CHECK(paintPanel(tint, true, Qt::transparent) == QColor(0, 0, 0)); // 75% opaque.
+    CHECK(paintPanel(tint, true, Qt::transparent) == QColor(0, 0, 0)); // 75% opaque. / 不透明度为 75%。
     glBindFramebuffer(GL_FRAMEBUFFER, emptyFbo.handle());
     glEnable(GL_SCISSOR_TEST);
     glScissor(0, 1, 32, 1);
     glClearBufferfv(GL_COLOR, 0, zero);
     CHECK(tint.update(emptyTarget, QRect(0, 0, 32, 4)));
-    CHECK(paintPanel(tint, true, Qt::transparent) == QColor(0, 0, 0, 0)); // 50% is unusable.
+    CHECK(paintPanel(tint, true, Qt::transparent) == QColor(0, 0, 0, 0)); // 50% is unusable. / 不透明度为 50% 时不可用。
 
     GLuint invalidFbo = 0, integerTexture = 0;
     glGenFramebuffers(1, &invalidFbo);
@@ -303,7 +314,7 @@ int main(int argc, char **argv)
         glBindFramebuffer(GL_FRAMEBUFFER, fbo.handle());
         glDisable(GL_SCISSOR_TEST);
         glClearBufferfv(GL_COLOR, 0, black);
-        glFinish(); // Test timing only; production never waits.
+        glFinish(); // Test timing only; production never waits. / 仅用于测试计时，生产代码不等待。
         QElapsedTimer timer;
         timer.start();
         for (int i = 0; i < 1000; ++i) CHECK(tint.update(target, QRect(0, 0, 160, 8)));

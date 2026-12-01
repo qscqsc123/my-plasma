@@ -7,6 +7,7 @@
 pragma ComponentBehavior: Bound
 
 // 展示同一应用分组内的窗口，供用户选择或管理单个窗口。
+// Show windows in the same application group so users can select or manage individual windows.
 import QtQuick
 import QtQml.Models
 
@@ -51,9 +52,9 @@ PlasmaCore.PopupPlasmaWindow {
 
     readonly property real preferredWidth: Screen.width / 3
     readonly property real preferredHeight: Screen.height / 2
-    readonly property real contentWidth: mainItem.width // No padding here to avoid text elide.
+    readonly property real contentWidth: mainItem.width // No padding here to avoid text elide. — 此处不加内边距，以免文字被省略
 
-    property /*PlasmaCore.ItemStatus*/int _oldAppletStatus: PlasmaCore.Types.UnknownStatus
+    property /*PlasmaCore.ItemStatus — 小组件状态枚举*/int _oldAppletStatus: PlasmaCore.Types.UnknownStatus
 
     function findActiveTaskIndex(): void {
         if (!tasksModel.activeTask) {
@@ -61,7 +62,7 @@ PlasmaCore.PopupPlasmaWindow {
         }
         for (let i = 0; i < groupListView.count; i++) {
             if (tasksModel.makeModelIndex((visualParent as Task).index, i) === tasksModel.activeTask) {
-                groupListView.positionViewAtIndex(i, ListView.Contain); // Prevent visual glitches
+                groupListView.positionViewAtIndex(i, ListView.Contain); // Prevent visual glitches — 避免显示异常
                 groupListView.currentIndex = i;
                 return;
             }
@@ -73,6 +74,7 @@ PlasmaCore.PopupPlasmaWindow {
         // will be made visible before assigning the visual partent
         // making the window flickering in the center of the screen before being moved
         // in the correct position
+        // 创建时不要绑定 visible，否则在指定可视父项之前窗口就会显示，在移到正确位置前会在屏幕中央闪现。
         visible = true
     }
 
@@ -112,10 +114,11 @@ PlasmaCore.PopupPlasmaWindow {
             // To achieve a bottom-to-top layout on vertical panels, the task manager
             // is rotated by 180 degrees(see main.qml). This makes the group dialog's
             // items rotated, so un-rotate them here to fix that.
+            // 垂直面板通过将任务管理器旋转 180 度来实现自下而上排列（见 main.qml）。组对话框中的项也随之旋转，因此在此反向旋转以恢复朝向。
             rotation: Plasmoid.configuration.reverseMode && Plasmoid.formFactor === PlasmaCore.Types.Vertical ? 180 : 0
 
             anchors.fill: parent
-            readonly property bool overflowing: leftPadding > 0 || rightPadding > 0 // Scrollbar is visible
+            readonly property bool overflowing: leftPadding > 0 || rightPadding > 0 // Scrollbar is visible — 滚动条可见
 
             ListView {
                 id: groupListView
@@ -126,6 +129,7 @@ PlasmaCore.PopupPlasmaWindow {
                                                 + 2 * (LayoutMetrics.labelMargin + LayoutMetrics.iconMargin)
                                                 + scrollView.leftPadding + scrollView.rightPadding
                 // Use groupFilter.count because sometimes count is not updated in time (BUG 446105)
+                // 使用 groupFilter.count，因为 count 有时更新不及时（问题 446105）。
                 readonly property real maxHeight: groupFilter.count * (LayoutMetrics.verticalMargins() + Math.max(Kirigami.Units.iconSizes.sizeForLabels, Kirigami.Units.iconSizes.medium))
 
                 model: DelegateModel {
@@ -146,11 +150,12 @@ PlasmaCore.PopupPlasmaWindow {
 
                         ListView.onRemove: Qt.callLater(groupFilter.updateMaxTextWidth)
                         Connections {
-                            enabled: delegate.index < 20 // 20 is based on performance considerations.
+                            enabled: delegate.index < 20 // 20 is based on performance considerations. — 出于性能考虑，阈值设为 20
 
-                            function onLabelTextChanged(): void { // ListView.onAdd included
+                            function onLabelTextChanged(): void { // ListView.onAdd included — 也涵盖 ListView.onAdd
                                 if (groupFilter.maxTextWidth === 0) {
                                     // Update immediately to avoid shrinking
+                                    // 立即更新，避免收缩。
                                     groupFilter.updateMaxTextWidth();
                                 } else {
                                     Qt.callLater(groupFilter.updateMaxTextWidth);
@@ -162,6 +167,7 @@ PlasmaCore.PopupPlasmaWindow {
                     function updateMaxTextWidth(): void {
                         let tempMaxTextWidth = 0;
                         // 20 is based on performance considerations.
+                        // 出于性能考虑，阈值设为 20。
                         for (let i = 0; i < Math.min(count, 20); i++) {
                             textMetrics.text = items.get(i).model.display;
                             if (textMetrics.boundingRect.width > tempMaxTextWidth) {
@@ -194,7 +200,7 @@ PlasmaCore.PopupPlasmaWindow {
             Plasmoid.status = PlasmaCore.Types.RequiresAttentionStatus;
 
             groupDialog.requestActivate();
-            groupListView.forceActiveFocus(); // Active focus on ListView so keyboard navigation can work.
+            groupListView.forceActiveFocus(); // Active focus on ListView so keyboard navigation can work. — 让 ListView 获取活动焦点，以支持键盘导航
             Qt.callLater(findActiveTaskIndex);
         } else {
             Plasmoid.status = _oldAppletStatus;

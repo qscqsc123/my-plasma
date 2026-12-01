@@ -1,4 +1,5 @@
 // VM-only raster acceptance for the production cooperative-button texture.
+// 仅在虚拟机中对生产环境的协作按钮纹理进行光栅化验收。
 #include "../windowbuttons/buttonglyph.h"
 #include <QGuiApplication>
 #include <QPainter>
@@ -21,6 +22,7 @@ int main(int argc, char **argv)
                 const QImage image = KOS::renderCooperativeLight(QSizeF(14,14), scale, type, true, hovered, false, false);
                 // A transparent border prevents clipped strokes and GL edge
                 // clamping from stretching colored pixels into flat sides.
+                // 透明边缘可避免笔画被裁切，也可避免 GL 边缘钳制拉伸有色像素而形成平边。
                 for (int i = 0; i < image.width(); ++i) {
                     if (qAlpha(image.pixel(i,0)) || qAlpha(image.pixel(i,image.height()-1))
                         || qAlpha(image.pixel(0,i)) || qAlpha(image.pixel(image.width()-1,i))) {

@@ -45,6 +45,8 @@ bool TitlebarReadback::enqueue(GLuint framebuffer, const QSize &targetSize, cons
     }
     // A caller may leave pack strides/skips configured. A tightly sized PBO
     // must not inherit those (including the previously bound pack buffer).
+    // 调用方可能留下像素打包的步幅和跳过设置。按紧密排列分配的 PBO 不能继承这些设置，
+    // 也不能沿用先前绑定的像素打包缓冲区。
     constexpr GLenum PackNames[] = {GL_PACK_ALIGNMENT, GL_PACK_ROW_LENGTH,
                                     GL_PACK_SKIP_ROWS, GL_PACK_SKIP_PIXELS};
     GLint pack[4];
@@ -61,9 +63,12 @@ bool TitlebarReadback::enqueue(GLuint framebuffer, const QSize &targetSize, cons
     // Failed reads must leave transparent pixels, not undefined buffer bytes
     // which can look like an opaque black titlebar. Reuse bounded zero storage
     // while still orphaning the GPU buffer; never wait for its previous fence.
+    // 读取失败时必须留下透明像素，未定义的缓冲区字节可能看起来像不透明的黑色标题栏。
+    // 复用有大小上限的全零存储，同时为 GPU 缓冲区换一块存储，切勿等待上一次的栅栏。
     if (m_clearPixels.size() != m_bytes) m_clearPixels = QByteArray(m_bytes, '\0');
     // A successfully consumed fence proves this storage is idle. Reuse it;
     // canceled/timed-out transfers still orphan to avoid waiting on the GPU.
+    // 成功消费栅栏后，说明这块存储已空闲，可以复用。取消或超时的传输仍须换一块存储，避免等待 GPU。
     if (reuse) glBufferSubData(GL_PIXEL_PACK_BUFFER, 0, m_bytes, m_clearPixels.constData());
     else glBufferData(GL_PIXEL_PACK_BUFFER, m_bytes, m_clearPixels.constData(), GL_STREAM_READ);
     glReadPixels(rect.x(), targetSize.height() - rect.y() - rect.height(),
@@ -74,6 +79,7 @@ bool TitlebarReadback::enqueue(GLuint framebuffer, const QSize &targetSize, cons
     glBindFramebuffer(GL_READ_FRAMEBUFFER, previousFbo);
     for (int i = 0; i < 4; ++i) glPixelStorei(PackNames[i], pack[i]);
     // Submit without waiting; even a static window must eventually finish.
+    // 提交后无需等待，即使窗口静止，传输最终也必须完成。
     glFlush();
     return pending();
 }

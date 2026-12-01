@@ -17,11 +17,12 @@ public:
     explicit CooperativeControls(KWin::Display *, std::function<AppConfig(KWin::EffectWindow *)>, QObject *parent);
     ~CooperativeControls() override;
     // True means this client owns placement, even when drawing its own fallback.
+    // 返回 true 表示由该客户端负责定位，即使它正在自行绘制回退控件。
     bool configureWindow(KWin::EffectWindow *, AppConfig &) const;
     void refresh();
 Q_SIGNALS:
     void changed(KWin::SurfaceInterface *surface);
-public: // Wayland dispatch entry points
+public: // Wayland dispatch entry points | Wayland 请求分派入口
     static void bind(wl_client *, void *, uint32_t, uint32_t);
     static void get(wl_client *, wl_resource *, uint32_t, wl_resource *);
     static void destroyManager(wl_client *, wl_resource *);

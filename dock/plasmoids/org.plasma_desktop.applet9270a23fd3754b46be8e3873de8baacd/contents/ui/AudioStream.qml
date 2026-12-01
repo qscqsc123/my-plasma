@@ -5,6 +5,7 @@
 */
 
 // 包装单个应用音频流，给任务图标提供静音状态和控制接口。
+// Wrap an application audio stream to expose its mute state and controls to the task icon.
 import QtQuick
 
 import org.kde.plasma.plasmoid
@@ -30,6 +31,7 @@ Item {
 
     // Using States rather than a simple Behavior we can apply different transitions,
     // which allows us to delay showing the icon but hide it instantly still.
+    // 使用状态可以定义不同的过渡动画，让图标延迟显示并立即隐藏。
     states: [
         State {
             name: "playing"
@@ -55,6 +57,7 @@ Item {
              to: "playing"
              SequentialAnimation {
                  // Delay showing the play indicator so we don't flash it for brief sounds.
+                 // 延迟显示播放指示器，避免短促的声音让它闪现。
                  PauseAnimation {
                      duration: !task.delayAudioStreamIndicator || inPopup ? 0 : 2000
                  }
@@ -103,7 +106,7 @@ Item {
 
     TapHandler {
         id: tapHandler
-        gesturePolicy: TapHandler.ReleaseWithinBounds // Exclusive grab
+        gesturePolicy: TapHandler.ReleaseWithinBounds // Exclusive grab — 独占抓取
         enabled: Plasmoid.configuration.interactiveMute
         onTapped: (eventPoint, button) => toggleMuted()
     }
@@ -118,6 +121,7 @@ Item {
         id: audioStreamIcon
 
         // Need audio indicator twice, to keep iconBox in the center.
+        // 需要两个音频指示器，使 iconBox 保持居中。
         readonly property real requiredSpace: Math.min(iconBox.width, iconBox.height)
             + Math.min(Math.min(iconBox.width, iconBox.height), Kirigami.Units.iconSizes.smallMedium) * 2
 

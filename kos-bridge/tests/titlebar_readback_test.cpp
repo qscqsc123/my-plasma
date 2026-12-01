@@ -40,7 +40,7 @@ int main(int argc, char **argv)
     glClearColor(0, 0, 1, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     glEnable(GL_SCISSOR_TEST);
-    glScissor(0, 48, 64, 16); // top 16 rows in the Qt/top-left coordinate system
+    glScissor(0, 48, 64, 16); // top 16 rows in the Qt/top-left coordinate system / Qt 左上角为原点时最上方的 16 行。
     glClearColor(1, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
@@ -70,13 +70,13 @@ int main(int argc, char **argv)
             if (pass == 0) {
                 readback.discard();
                 CHECK(!readback.pending());
-                continue; // orphan a potentially busy buffer and reuse it
+                continue; // orphan a potentially busy buffer and reuse it / 丢弃可能仍在使用的缓冲区存储，复用缓冲区对象。
             }
             QByteArray pixels;
             bool ready = false;
             for (int attempt = 0; attempt < 1000 && !ready; ++attempt) {
                 ready = readback.take(pixels);
-                if (!ready) QThread::msleep(1); // test driver only, never production
+                if (!ready) QThread::msleep(1); // test driver only, never production / 仅供测试驱动使用，生产代码不等待。
             }
             CHECK(ready && !readback.pending());
             CHECK(pixels.size() == 7*20*4);
@@ -84,6 +84,7 @@ int main(int argc, char **argv)
                 for (int y = 0; y < 20; ++y) for (int x = 0; x < 7; ++x) {
                     const auto *p = reinterpret_cast<const uchar *>(pixels.constData()) + (y*7+x)*4;
                     // Bottom-up read: 8 lower blue rows, then 12 upper red rows.
+                    // 自下而上读回：先读下方 8 行蓝色，再读上方 12 行红色。
                     CHECK(p[0] == (y < 8 ? 0 : 255) && p[1] == 0
                           && p[2] == (y < 8 ? 255 : 0) && p[3] == 255);
                 }

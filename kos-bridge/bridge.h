@@ -23,6 +23,7 @@ namespace WindowAppearance { class ContinuousClip; }
 // Simple KWin effect that draws window buttons on top of CSD windows, and
 // owns the unified window appearance: corner rounding, the frame band and
 // outline around every managed window, and the dynamic stacked shadow.
+// 这个 KWin 特效在 CSD 窗口上方绘制窗口按钮，同时负责统一窗口外观，包括受管理窗口的圆角、边框带、轮廓线及动态叠层阴影。
 class BridgeEffect final : public KWin::Effect, public SharedWindowSource
 {
     Q_OBJECT
@@ -39,6 +40,7 @@ public:
     // this provider to draw the shared source with its own mesh deformation.
     // Stage retains its legacy outer capture. Keep Bridge inside both wrappers
     // so ordinary source captures cannot cache their animated output.
+    // 绘制链的包装层按位置从低到高运行。Dock（50）请求此提供方使用它的网格变形来绘制共享源，Stage 保留原有的外层捕获。让 Bridge 位于两者内侧，避免普通源捕获缓存它们的动画输出。
     int requestedEffectChainPosition() const override { return 100; }
 
     void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *window,
@@ -101,6 +103,7 @@ private:
     // along with the one the focus moved to -- see the windowActivated connection
     // in the constructor. Cleared when that window is deleted, which is the only
     // way an EffectWindow pointer here could stop meaning anything.
+    // 保存上一个活动窗口，以便焦点切换时同时重绘它与新活动窗口的面板，见构造函数中的 windowActivated 连接。只有删除窗口时这里的 EffectWindow 指针才会失效，届时清空指针。
     KWin::EffectWindow *m_lastActive = nullptr;
     KWin::GLFramebuffer *m_screenFramebuffer = nullptr;
 };

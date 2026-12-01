@@ -24,6 +24,7 @@ find_package(epoxy REQUIRED)
 find_package(KDecoration3 REQUIRED)
 # To read which decoration KWin is configured to use out of kwinrc. Nothing else
 # in the plugin uses KConfig.
+# 从 kwinrc 读取 KWin 配置的窗口装饰。插件的其他部分都不使用 KConfig。
 find_package(KF6 REQUIRED COMPONENTS Config)
 find_package(WaylandScanner REQUIRED)
 find_package(Wayland REQUIRED COMPONENTS Server)
@@ -70,6 +71,7 @@ target_link_libraries(kos_bridge PRIVATE
 target_include_directories(kos_bridge PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 
 # Detect signatures from the installed headers, including distro backports.
+# 根据已安装的头文件检测签名，也兼容发行版的反向移植版本。
 get_target_property(_kos_kwin_include_dirs KWin::kwin INTERFACE_INCLUDE_DIRECTORIES)
 foreach(_dir IN LISTS _kos_kwin_include_dirs)
     if(EXISTS "${_dir}/effect/effect.h")
@@ -95,12 +97,17 @@ set_property(TARGET kos_bridge APPEND PROPERTY AUTOMOC_MACRO_NAMES
 # to build the effect, install it to /usr, and restart KWin, and KWin restarting
 # takes every Wayland client with it. Hot-loading a replaced plugin .so is the
 # operation that has crashed KWin before, so it is not an option either.
+# 离线预览窗口按钮面板。三个灯仅用 QPainter 在矩形内绘制几何图形（见
+# windowbuttons/buttonglyph.h），因此无需合成器即可渲染整个面板。否则就得编译特效、
+# 安装到 /usr 再重启 KWin，而重启 KWin 会断开所有 Wayland 客户端。热加载替换后的
+# 插件 .so 曾导致 KWin 崩溃，因此也不可行。
 #
 #   cmake -S . -B build -DKOS_BRIDGE_BUILD_PREVIEW=ON
 #   cmake --build build --target glyph_preview
 #   QT_QPA_PLATFORM=offscreen build/glyph_preview /tmp/panel.png
 #
 # Off by default so packaging builds stay lean.
+# 默认关闭，以精简打包构建。
 option(KOS_BRIDGE_BUILD_PREVIEW "Build the offline window-button panel preview" OFF)
 if(KOS_BRIDGE_BUILD_PREVIEW)
     add_executable(glyph_preview
@@ -113,6 +120,8 @@ if(KOS_BRIDGE_BUILD_PREVIEW)
     # needs one of those, the light drawing has picked up a dependency it should
     # not have and the preview has stopped being able to answer the question it
     # exists to answer.
+    # 只依赖 Qt6::Gui，无需 KWin、KF6 或 D-Bus。如果此目标需要其中任何一项，说明
+    # 按钮灯绘制引入了不该有的依赖，预览也无法再独立验证按钮灯的绘制效果。
     target_link_libraries(glyph_preview PRIVATE Qt6::Gui)
     add_executable(cooperative_light_preview
         preview/cooperative_light_preview.cpp windowbuttons/buttonglyph.cpp)
@@ -122,6 +131,8 @@ endif()
 # Offline harness for the title-bar scan. The scan is pure geometry over a
 # pixel block, so it can be checked against synthetic title bars without a
 # compositor; off by default so packaging builds stay lean.
+# 标题栏扫描的离线测试工具。扫描仅对像素块做几何分析，因此无需合成器即可用合成
+# 标题栏验证。默认关闭，以精简打包构建。
 option(KOS_BRIDGE_BUILD_TESTS "Build the title-bar scan harness and the rules test" "${BUILD_TESTING}")
 if(KOS_BRIDGE_BUILD_TESTS)
     add_executable(scan_titlebar
@@ -134,6 +145,8 @@ if(KOS_BRIDGE_BUILD_TESTS)
     # resolution that decides which of them a window gets. None of it touches a
     # compositor: panelgeometry and windowrules are deliberately free of KWin
     # headers so that they can be tested like this.
+    # 测试规则列表、调整手势使用的几何以及为窗口选择规则的四步解析。panelgeometry
+    # 和 windowrules 刻意不包含 KWin 头文件，因此这些测试无需合成器。
     enable_testing()
     add_executable(window_effect_policy_test
         common/tests/windoweffectpolicy_test.cpp)
@@ -169,6 +182,7 @@ if(KOS_BRIDGE_BUILD_TESTS)
 
     # Real production appearance manager and KWin scene Items, without a
     # compositor, Wayland connection, or authentication/session service.
+    # 使用生产环境的外观管理器和 KWin 场景 Item，无需合成器、Wayland 连接或认证及会话服务。
     add_executable(appearance_lifecycle_test
         tests/appearance_lifecycle_test.cpp
         windowappearance/windowappearance.cpp
@@ -189,6 +203,7 @@ install(TARGETS kos_bridge
     COMPONENT kwin_plugins)
 
 # Explicit opt-in: this regression test needs a real EGL/OpenGL context.
+# 需要显式开启，此回归测试依赖真实的 EGL/OpenGL 上下文。
 option(KOS_BRIDGE_BUILD_GPU_TESTS "Build title-bar GPU readback tests" OFF)
 if(KOS_BRIDGE_BUILD_GPU_TESTS)
     enable_testing()
@@ -216,6 +231,7 @@ endif()
 
 # KWin 6.8 propagates paint success through the effect chain. Detect the
 # installed signature so older releases and distribution backports still work.
+# KWin 6.8 会沿特效链传递绘制是否成功。检测已安装版本的签名，以兼容较旧的版本和发行版的反向移植版本。
 if(TARGET kos_bridge)
     get_target_property(_kos_paint_includes KWin::kwin INTERFACE_INCLUDE_DIRECTORIES)
     foreach(_dir IN LISTS _kos_paint_includes)

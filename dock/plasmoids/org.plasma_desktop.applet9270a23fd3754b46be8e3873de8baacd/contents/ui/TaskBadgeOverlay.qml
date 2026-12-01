@@ -5,6 +5,7 @@
 */
 
 // 把应用通知或计数角标叠加到任务图标上。
+// Overlay the application's notification or count badge on the task icon.
 import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.graphicaleffects as KGraphicalEffects
@@ -37,6 +38,7 @@ Item {
             radius: badgeRect.radius + offset * 2
 
             // Badge changes width based on number.
+            // 角标宽度随数字变化。
             onWidthChanged: maskShaderSource.scheduleUpdate()
             onVisibleChanged: maskShaderSource.scheduleUpdate()
             onYChanged: maskShaderSource.scheduleUpdate()

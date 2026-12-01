@@ -76,6 +76,7 @@ KCM.SimpleKCM {
 
       // Just to provide some visual feedback when dragging;
       // cannot have checked without checkable enabled
+      // 仅为拖动提供一些视觉反馈。未启用 checkable 时不能使用 checked。
       checkable: true
       checked: dropArea.containsAcceptableDrag
 
@@ -90,12 +91,14 @@ KCM.SimpleKCM {
 
           onDragEnter: {
               // Cannot use string operations (e.g. indexOf()) on "url" basic type.
+              // 不能对基本类型 url 使用 indexOf() 等字符串操作。
               var urlString = event.mimeData.url.toString();
 
               // This list is also hardcoded in KIconDialog.
+              // KIconDialog 也硬编码了这份列表。
               var extensions = [".png", ".xpm", ".svg", ".svgz"];
               containsAcceptableDrag = urlString.indexOf("file:///") === 0 && extensions.some(function (extension) {
-                  return urlString.indexOf(extension) === urlString.length - extension.length; // "endsWith"
+                  return urlString.indexOf(extension) === urlString.length - extension.length; // "endsWith" — 判断是否以指定扩展名结尾
               });
 
               if (!containsAcceptableDrag) {
@@ -107,6 +110,7 @@ KCM.SimpleKCM {
           onDrop: {
               if (containsAcceptableDrag) {
                   // Strip file:// prefix, we already verified in onDragEnter that we have only local URLs.
+                  // 移除 file:// 前缀，onDragEnter 已确认 URL 都是本地地址。
                   iconDialog.setCustomButtonImage(event.mimeData.url.toString().substr("file://".length));
               }
               containsAcceptableDrag = false;
@@ -144,6 +148,7 @@ KCM.SimpleKCM {
           id: iconMenu
 
           // Appear below the button
+          // 显示在按钮下方。
           y: +parent.height
 
           onClosed: iconButton.checked = false;

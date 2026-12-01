@@ -20,6 +20,8 @@ void TintHistogram::add(const uchar *p)
     // A one-level alpha loss (e.g. WeChat's 254/255 titlebar) is not a fade.
     // Restore its premultiplied RGB before both luma and cluster accumulation.
     // Fully opaque pixels keep the original fast path and exact RGB.
+    // Alpha 只差一级（如微信标题栏的 254/255）并非渐隐。计算亮度和累加簇内颜色前，
+    // 先把预乘 RGB 还原为原始 RGB。完全不透明的像素仍走原有快速路径，精确保留 RGB。
     if (p[3] < MinOpaqueAlpha) return;
     int red = p[0], green = p[1], blue = p[2];
     if (p[3] != 255) {
@@ -66,9 +68,12 @@ QRect tintSampleRect(const QRect &band, const QRect &panel, bool fallback)
     // Keep the preferred median close to the cover seam. A wide strip can
     // contain mostly a filled toolbar widget (e.g. Steam's account/balance),
     // whose perfectly valid pixels are still the wrong background color.
+    // 首选中位数应来自靠近遮罩接缝的采样。条带过宽可能大半都是实心工具栏控件（如 Steam 的账户或余额区），
+    // 这些像素虽有效，却不是要找的背景色。
     const int maxWidth = fallback ? 160 : 32;
     // Use a narrow upper background gutter. The middle of the controls band
     // can contain avatars, labels or a second toolbar on shorter title bars.
+    // 在顶部使用窄背景采样带。控件带中间可能有头像、标签，标题栏较矮时还可能有第二条工具栏。
     constexpr int MaxHeight = 8;
     const bool onRight = panel.center().x() >= band.center().x();
     int left = band.x();
@@ -99,6 +104,7 @@ int tintBackgroundBottom(const uchar *rgba, int width, int height,
         || height > TintProbeHeight) return height;
     // Eight horizontal groups suppress small icons. Row profiles and scratch
     // arrays live on the stack; no per-pixel objects or heap allocations.
+    // 横向划分八组，抑制小图标的干扰。行曲线和临时数组都在栈上，无需逐像素创建对象或分配堆内存。
     struct Row { std::array<int, 3> rgb{}; bool valid = false; };
     std::array<Row, TintProbeHeight> rows{};
     for (int y = 0; y < height; ++y) {
@@ -149,6 +155,7 @@ int tintBackgroundBottom(const uchar *rgba, int width, int height,
             const int noise = std::max(aboveNoise, belowNoise);
             // A flat 2-level step can be evidence; a sloping gradient or noisy
             // content must exceed its own variation by a larger margin.
+            // 平坦区域之间相差两个亮度级也可能表明存在边界。有渐变或噪声时，阶跃须以更大的幅度超出局部波动。
             if (contrast < 2 + 3 * noise || contrast <= strongest) continue;
             const int anchor = c == 0 ? background.red() : c == 1 ? background.green() : background.blue();
             if (std::abs(above - anchor) > 2 + 3 * aboveNoise) continue;
@@ -167,6 +174,7 @@ int tintBackgroundBottom(const uchar *rgba, int width, int height,
         if (coherent * 4 >= width * 3) {
             // Window medians establish the two surfaces; the strongest local
             // row step places the edge without trimming half a run too early.
+            // 用滑动窗口内的中位数确定两个表面，再用局部最强的行间阶跃定位边界，避免过早截掉半段连续区域。
             int edge = y, jump = 0;
             for (int step = y; step < y + run; ++step) {
                 const int delta = direction * (rows[step].rgb[channel] - rows[step - 1].rgb[channel]);
@@ -182,9 +190,11 @@ std::chrono::milliseconds TitlebarTintState::interval() const
 {
     // A pending change must be confirmed at the fast cadence, not another
     // multi-second idle poll later. One-frame flashes still cannot take over.
+    // 待确认的变化须按快速节奏复查，不能等到数秒后的下一次空闲轮询。单帧闪变仍不能替换当前颜色。
     if (pending || warmupReads < WarmupReads) return WarmupInterval;
     // Stable windows back off to one observation per second, even if their
     // document/video keeps generating unrelated client damage.
+    // 稳定窗口降为每秒观测一次，即使文档或视频还在持续产生与标题栏无关的客户端重绘。
     return std::min(IdleInterval, RecheckInterval * (1 << std::min(stableReads / 2, 3)));
 }
 
@@ -200,6 +210,7 @@ void TitlebarTintState::requestRefresh()
 {
     // Keep the last validated RGB while focus/geometry catches up. Never
     // replace it with an uninitialized palette or the previous transfer.
+    // 等焦点或几何状态跟上时，保留上次验证通过的 RGB，切勿用未初始化的调色板或上一次传输的结果替换。
     refreshRequested = true;
     pending = false;
     warmupReads = 0;

@@ -23,6 +23,7 @@ QString configPath()
 {
     // The plan fixes the location: one file under the user's config
     // directory, written atomically by whoever edits it.
+    // 设计文档规定配置位于用户配置目录中的单个文件内，由编辑方以原子方式写入。
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
         + QStringLiteral("/kos/window-appearance.json");
 }
@@ -33,10 +34,12 @@ QString configPath()
 // path into `error` and leaves `into` alone. A section with one bad field is
 // a rejected document, not a partially applied one: the caller keeps the last
 // good configuration in that case.
+// 每个辅助函数要么把有效值写入 `into`，要么把字段路径写入 `error` 并保留 `into`。任一节出现无效字段都会拒绝整份文档，调用方继续使用上一份有效配置。
 
 bool isColorString(const QString &value)
 {
     // #AARRGGBB -- the plan is explicit that every colour carries its alpha.
+    // 使用 #AARRGGBB，设计文档明确要求每个颜色都包含 alpha。
     return value.size() == 9 && value.startsWith(u'#')
         && std::all_of(value.cbegin() + 1, value.cend(), [](QChar c) {
                return c.isDigit() || (c.toLower() >= u'a' && c.toLower() <= u'f');
@@ -180,6 +183,7 @@ qreal ShadowSettings::tierAlpha(int tier) const
     // background windows further back. The decay bottoms out at
     // minimumStrength so a window is never shadowless merely for sitting
     // deep in the stack.
+    // 第 0 层为活动窗口，后续每一层对应堆叠更靠后的后台窗口。衰减以 minimumStrength 为下限，因此窗口不会仅因堆叠位置靠后而失去阴影。
     if (!dynamic) {
         return strength;
     }
@@ -247,6 +251,7 @@ void AppearanceConfig::applyContent(const QJsonObject &object,
     // implements the compact behaviour for every window (see the plan,
     // section 4: the protected modes need the decoration-side geometry work
     // first and are not claimed done here).
+    // 文件可以保存三种模式。目前特效对所有窗口都采用紧凑行为。受保护模式需先完成装饰端的几何调整，见设计文档第 4 节。
     parseEnum(object, QStringLiteral("mode"),
               {{QStringLiteral("protect"), ContentMode::Protect},
                {QStringLiteral("compact"), ContentMode::Compact},
@@ -279,6 +284,7 @@ void AppearanceConfig::applyOutline(const QJsonObject &object,
 {
     // A width written by the old schema was logical. Do not silently change
     // the meaning of existing app/global overrides; opt into physical units.
+    // 旧版格式的宽度使用逻辑单位。现有应用和全局覆盖项延续原语义，物理单位需要显式启用。
     if (legacyWidth && object.contains(QStringLiteral("width"))
         && !object.contains(QStringLiteral("widthUnit"))) {
         into.widthUnit = OutlineSettings::WidthUnit::Logical;
@@ -388,6 +394,7 @@ void AppearanceConfig::applyStates(const QJsonObject &object,
     // "flattenTouchingEdges" is accepted as a synonym of the not-yet-decided
     // tiled behaviour so the documented file parses; it behaves as inherit
     // until real adjacency detection exists.
+    // 接受 `"flattenTouchingEdges"` 作为尚未实现的平铺行为的别名，使文档所述的配置可以解析。实现实际邻接检测前按继承处理。
     parseEnum(object, QStringLiteral("tiled"),
               {{QStringLiteral("off"), Policy::Off},
                {QStringLiteral("square"), Policy::Square},
@@ -407,6 +414,7 @@ AppearanceConfig::AppearanceConfig(QObject *parent)
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this]() {
         // A replaced file drops its own watch; ensureWatched() puts it back
         // and load() reads whatever replaced it.
+        // 文件被替换后会丢失原有监视。ensureWatched() 重新添加监视，load() 读取替换后的文件。
         m_reloadTimer.start();
     });
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this]() {
@@ -423,6 +431,7 @@ void AppearanceConfig::ensureWatched()
     // Both the file and the directory are watched: writers replace the file
     // rather than writing through it, which drops the watch on the file
     // itself. This mirrors how buttonconfig watches kwinrc.
+    // 同时监视文件和目录。写入方通过替换文件更新配置，会使文件本身的监视失效。这里沿用 buttonconfig 监视 kwinrc 的做法。
     if (QFileInfo::exists(path) && !m_watcher.files().contains(path)) {
         m_watcher.addPath(path);
     }
@@ -433,6 +442,7 @@ void AppearanceConfig::ensureWatched()
     // Re-establish the theme-file watch after replacement too. Native window
     // paletteChanged updates the appearance tone independently; unchanged
     // geometry configuration must not invalidate all content textures.
+    // 主题文件被替换后也要恢复监视。原生窗口的 paletteChanged 会独立更新外观色调。几何配置未变时，不能使所有内容纹理失效。
     const QString globals = QStandardPaths::writableLocation(
                                 QStandardPaths::GenericConfigLocation)
         + QStringLiteral("/kdeglobals");
@@ -448,6 +458,7 @@ void AppearanceConfig::load()
 
     // Watch before anything else: even a file that fails to parse is a file
     // whose replacement should be picked up.
+    // 优先设置监视，即使文件目前无法解析，也要能发现后续替换。
     ensureWatched();
 
     QFile file(path);
@@ -462,6 +473,7 @@ void AppearanceConfig::load()
         }
         // No file: the built-in defaults stand. Not an error -- most
         // sessions will run on the defaults until the settings page exists.
+        // 文件不存在时使用内置默认值。这属于正常情况，设置页面推出之前，大多数会话都会使用默认值。
         m_defaults = EffectiveAppearance();
         m_apps.clear();
         m_resolved.clear();
@@ -492,6 +504,7 @@ void AppearanceConfig::load()
     // The document is validated into a scratch copy first; only a complete,
     // valid read replaces the live configuration, so a bad write can never
     // take down the appearance that is on screen.
+    // 先在临时副本中验证文档，只有完整且有效的读取才替换当前配置，因此无效写入不会破坏屏幕上的外观。
     const QJsonObject root = document.object();
 
     const int version = root.value(QStringLiteral("version")).toInt(-1);
@@ -538,6 +551,7 @@ void AppearanceConfig::load()
     // The application overrides: the key is the application identifier as it
     // appears in the window class, the value is a sparse object with the same
     // sections as `defaults`.
+    // 应用覆盖项的键是窗口类别中的应用标识符，值是只填写所需字段的对象，分节与 `defaults` 相同。
     QHash<QString, QJsonObject> apps;
     const QJsonObject appsObject = root.value(QStringLiteral("apps")).toObject();
     for (auto it = appsObject.begin(); it != appsObject.end(); ++it) {
@@ -561,6 +575,7 @@ void AppearanceConfig::load()
     }
 
     // Everything is valid -- swap it all in at once.
+    // 全部验证通过后一次性替换配置。
     m_defaults = defaults;
     m_apps = apps;
     m_enabled = enabled;
@@ -598,6 +613,7 @@ EffectiveAppearance AppearanceConfig::effectiveFor(const QString &appKey,
     // per historical WM_CLASS: applications may create arbitrarily many
     // classes during a long compositor session. Resolved entries are now
     // bounded by the application rules in the current configuration.
+    // 没有匹配规则时直接使用默认值。应用在长时间的合成器会话中可能创建任意多个 WM_CLASS，无需为每个历史类别保留一份相同副本。解析结果的数量由当前配置中的应用规则限制。
     if (!m_apps.contains(key)) {
         return m_defaults;
     }
@@ -639,6 +655,7 @@ EffectiveAppearance AppearanceConfig::effectiveFor(const QString &appKey,
             // document was validated on load, so this is only reachable for
             // keys whose objects were mutated behind the reader's back, and
             // the safe answer is the defaults.
+            // 覆盖项包含无效字段时，仅该应用回退到默认值。文档已在加载时验证过，因此只有应用键对应的对象绕过读取器被修改后才会走到这里，此时使用默认值最稳妥。
             if (!error.isEmpty()) {
                 merged = m_defaults;
             }
@@ -654,6 +671,7 @@ bool AppearanceConfig::sessionIsDark()
     // kdeglobals is where the session's own colour scheme lives: the
     // window background colour decides light versus dark by luminance. This
     // is the project's theme source, not a heuristic about theme names.
+    // kdeglobals 保存会话自身的配色方案。本项目以该文件为主题来源，按窗口背景色的亮度区分明暗，无需从主题名称推测。
     KConfig globals(QStringLiteral("kdeglobals"));
     const KConfigGroup colors(&globals, QStringLiteral("Colors:Window"));
     const QStringList rgb = colors
@@ -671,6 +689,7 @@ bool AppearanceConfig::sessionIsDark()
         return true;
     }
     // Rec. 601 luma; the same weighting everyone else uses for this test.
+    // 使用 Rec. 601 亮度公式，权重与其他同类判断一致。
     const qreal luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
     return luma < 0.5;
 }

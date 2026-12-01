@@ -20,6 +20,7 @@ std::shared_ptr<ShadowAtlas> makeAtlas(const CornerRadii &radii,
                                        : settings.inactiveBlur) * scale;
     // Symmetric margin sized for the cast side; the other side keeps the
     // unused slack so the 9-slice geometry stays square.
+    // 对称边距按投影所及的一侧确定，另一侧保留多余空间，以使九宫格保持方形。
     const int padding = int(std::ceil(3.0 * std::max(contactSigma, ambientSigma)
                                       + std::abs(settings.offsetY) * scale
                                       + frameWidth * scale + 1.0));
@@ -37,6 +38,7 @@ std::shared_ptr<ShadowAtlas> makeAtlas(const CornerRadii &radii,
     const qreal halfExtent = coreSize / 2.0 + frameWidth * scale;
     const qreal center = imageSize / 2.0;
     // Signed distance to the frame contour (positive outside).
+    // 到边框轮廓的有符号距离，外侧为正。
     const auto distanceAt = [&](qreal px, qreal py) {
         const qreal r = (py < 0
             ? (px < 0 ? radii.topLeft : radii.topRight)
@@ -62,6 +64,7 @@ std::shared_ptr<ShadowAtlas> makeAtlas(const CornerRadii &radii,
                 * std::exp(-0.5 * d * d / (ambientSigma * ambientSigma));
             // Composite two soft layers, then remove the window interior.
             // The half-pixel ramp matches the antialiased circular contour.
+            // 合成两个柔和的阴影层，再移除窗口内部。半像素的渐变与经过抗锯齿的圆弧轮廓一致。
             const qreal coverage = std::clamp(distance + 0.5, 0.0, 1.0);
             const int alpha = qRound(255 * coverage
                 * (1.0 - (1.0 - contact) * (1.0 - ambient)));
@@ -80,6 +83,7 @@ std::shared_ptr<ShadowAtlas> makeAtlas(const CornerRadii &radii,
         // KWin's DecorationShadow tile geometry is in logical pixels and
         // samples the raw atlas coordinates. Do not attach a HiDPI DPR to
         // this image; native KWin scales its blurred tiles per viewport.
+        // KWin 的 DecorationShadow 图块几何使用逻辑像素，且直接采样图集原始坐标。不要为此图像设置 HiDPI DPR，KWin 会按各视口缩放模糊图块。
         atlas->decorationShadow = std::make_shared<KDecoration3::DecorationShadow>();
         atlas->decorationShadow->setShadow(atlas->image);
         atlas->decorationShadow->setInnerShadowRect(atlas->innerRect);
@@ -101,6 +105,7 @@ std::shared_ptr<const ShadowAtlas> ShadowAtlasCache::get(const CornerRadii &radi
 {
     // Native DecorationShadow is logical-resolution; CSD tiles are built at
     // the current output's device scale. Both use the same contour and falloff.
+    // 原生 DecorationShadow 使用逻辑分辨率，CSD 图块按当前输出的设备缩放比例生成。两者使用相同的轮廓和衰减函数。
     scale = forDecoration ? 1.0 : std::max(0.01, scale);
     const qreal ambientBlur = active ? settings.activeBlur : settings.inactiveBlur;
     const QString key = QStringLiteral("%1,%2,%3,%4/%5/%6/%7/%8/%9/%10/%11/%12")

@@ -9,11 +9,12 @@
 pragma ComponentBehavior: Bound
 
 // 处理预览卡的鼠标点击和悬停，连接到对应窗口。
+// Handle mouse clicks and hovering on the preview card for the associated window.
 import QtQuick
 
 MouseArea {
-    required property /*QModelIndex*/var modelIndex
-    required property /*undefined|WId where WId = int|string*/ var winId
+    required property /*QModelIndex — 模型索引*/var modelIndex
+    required property /*undefined|WId where WId = int|string — 未定义，或为整数或字符串形式的窗口 ID*/ var winId
     required property Task rootTask
 
     acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton

@@ -18,6 +18,7 @@ find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui)
 find_package(KF6 REQUIRED COMPONENTS CoreAddons)
 # KDecoration3Config.cmake defines KDECORATION_PLUGIN_DIR, the subdirectory
 # KWin scans for decoration plugins.
+# KDecoration3Config.cmake 定义 KDECORATION_PLUGIN_DIR，即 KWin 扫描装饰插件的子目录。
 find_package(KDecoration3 REQUIRED)
 
 add_library(kos_decoration MODULE

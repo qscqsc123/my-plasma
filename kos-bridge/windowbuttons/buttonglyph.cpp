@@ -19,6 +19,8 @@ QColor dotColor(Type type, bool active)
     // Not a light, the sentinel the loops count to. Named rather than left to a
     // `default:` so that a fourth light is a warning here rather than a colour
     // nobody chose.
+    // 这是循环计数的哨兵值，不代表按钮。显式列出它而非交给 `default:`，
+    // 可让第四个信号灯按钮在新增时触发警告，避免悄悄采用未指定的颜色。
     case TypeCount: break;
     }
     return QColor(0x9a, 0x9a, 0x9e);
@@ -61,6 +63,7 @@ void drawLight(QPainter &painter, const QRectF &dot, Type type, bool active,
 {
     // The dot is square and is the button size, so its width is the one length
     // every proportion below is taken against.
+    // 圆点的外接矩形是正方形，与按钮同尺寸。下文的所有比例都以其宽度为基准。
     const qreal size = dot.width();
 
     painter.setPen(QPen(dotBorderColor(type, active), 0.75));
@@ -86,6 +89,13 @@ void drawLight(QPainter &painter, const QRectF &dot, Type type, bool active,
     // under it -- its arms run corner to corner, so the four openings between
     // them survive only while the box stays wide enough for the stroke, and a
     // heavier pen pushes that floor up. At the weight below this is that floor.
+    // 两种最大化状态使用不同的图形框尺寸，使三角箭头的可见直角边等长，在 14 px 圆点内约为 5.4 px。
+    // 恢复图形须占用圆面的大部分空间，才能保持该长度并避免向内的箭头在中间相碰。
+    // 两个框比圆面缩进去的幅度都大于另外两个符号，因此两支箭头看起来像同一个符号，而不像按钮上的两个角。
+    // 直角边长度等于臂长比例乘以框宽。较靠近的一对要等长，较大的臂长比例必须配较小的框，
+    // 即 0.72 * 0.54 = 0.48 * 0.81。
+    // X 和横杠使用默认框。X 的笔画连接对角，框须足够宽才能留下四个开口。笔画越粗，最小宽度越大。
+    // 当前框宽正好是下方笔画粗细所允许的下限。
     qreal inset = size * 0.28;
     if (type == Maximize) {
         inset = size * (maximized ? 0.095 : 0.23);
@@ -105,6 +115,11 @@ void drawLight(QPainter &painter, const QRectF &dot, Type type, bool active,
     // red, yellow and green where these are 4.0, 5.3 and 6.4 -- and the yellow
     // light is the reason it cannot be rescued by tuning: white on #febc2e is
     // 1.7 even at full opacity, because the dot is as light as the mark.
+    // X 和横杠使用相同笔宽。三角箭头通过路径填充，笔宽只影响前两个符号。它们的笔画宽度相同，
+    // 视觉粗细一致，横杠只是较短。符号用黑色绘制，完全靠 alpha 柔化。
+    // 在高饱和度的圆点上，全不透明的符号像在圆点里打了个洞。对白色的测试中，
+    // 红、黄、绿上的对比度分别为 2.0、1.4、1.8，低于当前的 4.0、5.3、6.4。
+    // 黄色圆点 #febc2e 本身就很亮，白色在其上即使完全不透明也只有 1.7，无法靠调 alpha 弥补。
     QPen pen(QColor(0, 0, 0, 0xA0));
     pen.setWidthF(size * 0.16);
     pen.setCapStyle(Qt::RoundCap);
@@ -143,6 +158,15 @@ void drawLight(QPainter &painter, const QRectF &dot, Type type, bool active,
         // pair a gap of half a pixel at the shipped 14 px dot, which is as
         // close as they can come: at 0.50 the two tips meet and the pair reads
         // as one mark again, which is the bug this replaced.
+        // `arm` 是图形框边长的一定比例，两种状态所用比例不同。每个箭头都是直角三角形，
+        // 两条直角边沿图形框的两个边方向。未最大化时，直角在框角，三角形填在外角并向外指。
+        // 最大化时，直角从框角内移 `arm`，三角形填在更靠中心的一侧并向内指。
+        // 设 `side` 为框边长，沿对角线考察 x + y。外向三角形的范围是 x + y <= arm 和
+        // x + y >= 2 * side - arm，任何臂长下都互不相交。内向时则是 x + y >= arm 和
+        // x + y <= 2 * side - arm，臂长一越过框中心就会相交。原先共用 0.72 时，
+        // 两个三角形都盖住中间，各有一半色块重叠，连成无法辨形的实块。现用 0.48，
+        // 在默认 14 px 圆点中留出半个像素的间隙，已经是可用的最近距离。到 0.50 时两尖端相接，
+        // 又会看成一个符号，正是这里修复的问题。
         const qreal armX = glyph.width() * (maximized ? 0.48 : 0.72);
         const qreal armY = glyph.height() * (maximized ? 0.46 : 0.72);
 
@@ -153,6 +177,9 @@ void drawLight(QPainter &painter, const QRectF &dot, Type type, bool active,
         // dot would do, so the mark is the same statement the button makes
         // -- an "expand" arrow left on a window that is already maximized
         // would be pointing at a state the window is in.
+        // 两个三角形沿对角线放置，两种状态各取同一对正方形的不同半边。
+        // 未最大化时填在外角，箭头朝按钮外指。最大化时两箭头相向。
+        // 图形表达点击圆点将执行的操作，已最大化的窗口若仍显示“展开”箭头，就会指向当前状态。
         QPainterPath tl;
         QPainterPath br;
         if (maximized) {
@@ -202,17 +229,20 @@ void drawHoverRing(QPainter &painter, const QRectF &dot, Type type, bool dark)
 {
     // A delicate, smooth focus halo hugging the light (gap 1.5px, width 1.2px)
     // with subpixel anti-aliasing feathering.
+    // 紧贴信号灯按钮的细柔焦点光环，间隙 1.5 px、宽度 1.2 px，使用亚像素抗锯齿羽化。
     constexpr qreal gap = 1.5;
     const QRectF ringRect = dot.adjusted(-gap, -gap, gap, gap);
 
     const QColor base = dotHoverRingColor(type, dark);
 
     // Core ring (1.2px)
+    // 光环主体（1.2 px）。
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(base, 1.2));
     painter.drawEllipse(ringRect);
 
     // Soft outer feathering pass for silky subpixel transition
+    // 渲染柔和的外缘羽化，使亚像素过渡平滑。
     const QColor feather(base.red(), base.green(), base.blue(), base.alpha() / 3);
     painter.setPen(QPen(feather, 0.6));
     painter.drawEllipse(ringRect.adjusted(-0.35, -0.35, 0.35, 0.35));

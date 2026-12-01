@@ -26,6 +26,9 @@ bool hasFormaControls(const QString &windowClass)
     // Forma/Mayonnaise draws and hit-tests its own TrafficLightsView. Match
     // verified desktop IDs, never a title, executable name or broad prefix.
     // For X11 use the WM_CLASS class token, not the user-selected instance.
+    // Forma/Mayonnaise 自行绘制 TrafficLightsView 并处理命中测试。只匹配经过验证的
+    // 桌面应用 ID，排除标题、可执行文件名和宽泛的前缀。X11 使用 WM_CLASS 中的类名，
+    // 跳过用户可选的实例名。
     const auto trimmed = QStringView(windowClass).trimmed();
     const auto appId = trimmed.mid(trimmed.lastIndexOf(QLatin1Char(' ')) + 1);
     static constexpr QLatin1StringView ids[] = {
@@ -49,6 +52,8 @@ bool hasFormaControls(const QString &windowClass)
 // Reads one JSON object over the config it is given and reports which keys it
 // named. Shared by `default`, `apps` and the hand-written `rules`, so the three
 // accept exactly the same keys with exactly the same meanings.
+// 将一个 JSON 对象中的值叠加到传入的配置，并返回该对象指定了哪些键。
+// `default`、`apps` 和手写的 `rules` 共用此逻辑，因此三者接受相同的键，含义也完全一致。
 AppFieldMask applyFields(AppConfig &config, const QJsonObject &object)
 {
     AppFieldMask fields = AppFieldNone;
@@ -66,6 +71,8 @@ AppFieldMask applyFields(AppConfig &config, const QJsonObject &object)
         // "right" is the layout every desktop these applications follow uses, so
         // anything else -- "auto" included, from a configuration written when
         // the side was detected rather than configured -- falls back to it.
+        // 这些应用遵循的桌面布局都采用 `"right"`，所以程序将 `"left"` 之外的值都按右侧处理。
+        // 这也包括早期由程序检测按钮侧别时写入配置的 `"auto"`。
         config.geometry.position =
             object["position"].toString() == QLatin1String("left")
             ? ButtonPosition::Left
@@ -138,6 +145,7 @@ AppFieldMask applyFields(AppConfig &config, const QJsonObject &object)
     if (object.contains("drawOnDecoratedWindows")) {
         // The key is named for what it does to the panel and reads as a
         // sentence; the three values are what it can say.
+        // 键名以一句话描述面板的绘制行为，三个取值分别对应这句话的三种回答。
         const QString value = object["drawOnDecoratedWindows"].toString();
         if (value == QLatin1String("always")) {
             config.decoratedWindows = DecoratedWindows::Always;
@@ -160,6 +168,7 @@ AppFieldMask applyFields(AppConfig &config, const QJsonObject &object)
 
     // Values from a hand-edited text file, through the same clamp the adjust
     // gesture goes through.
+    // 对手工编辑的文本配置使用与调整手势相同的取值范围限制。
     config.geometry = clamped(config.geometry);
     return fields;
 }
@@ -184,10 +193,13 @@ void ButtonConfig::load()
     // Reloaded here rather than only in the constructor: the effect is
     // reconfigured on request, and a hand edit of either file should be picked
     // up by that too.
+    // 在这里重新加载，使特效收到重新配置请求时也能读取对任一文件的手工修改。
     m_store.load();
 
     // Read before the JSON, because resolving `decoratedWindows: "auto"` needs
     // it. Whether the file exists or not, the current value is what KWin has.
+    // 在读取 JSON 之前先读取 KWin 的装饰选择，因为解析 `decoratedWindows: "auto"` 需要它。
+    // 无论 JSON 文件是否存在，都以 KWin 当前的选择为准。
     m_kosDecorationSelected = readKosDecorationSelected();
     m_userRules = readRules(m_configPath);
 }
@@ -247,6 +259,8 @@ ButtonConfig::RuleSet ButtonConfig::readRules(const QString &path)
         // The same rule as the machine file's: the more keys a rule names about
         // a window, the more it knows about it, and the order within one
         // specificity is the order the file was written in.
+        // 与自动生成的规则文件一样，指定的窗口匹配键越多，规则就越具体。
+        // 具体程度相同的规则保留文件中的原有顺序。
         std::stable_sort(result.rules.begin(), result.rules.end(),
                          [](const AppRule &a, const AppRule &b) {
                              return moreSpecific(a.matcher, b.matcher);
@@ -295,6 +309,10 @@ AppConfig ButtonConfig::getAppConfig(const WindowQuery &query,
     // gesture is for. Nothing else is touched, so `background` and
     // `interceptMargin` stay the user's; an explicit per-window `overlayMode`
     // (`transparent` or `hidden`) applies on top.
+    // 4. 应用第一条匹配的自动生成规则，整体替换面板几何。此类规则只由拖动写入，
+    // 记录整块面板的位置和尺寸。逐字段合并会让手写的 `buttonSize` 在拖动调整尺寸后仍然生效，
+    // 从而破坏调整结果。`background`、`interceptMargin` 等设置继续采用用户配置，
+    // 窗口显式指定的 `overlayMode`（`transparent` 或 `hidden`）在此基础上生效。
     GeometryRule rule;
     if (m_store.foundRule(query, &rule)) {
         if (pinnedRule && matcherScope(rule.matcher) == MatchScope::App) {
@@ -315,6 +333,8 @@ AppConfig ButtonConfig::getAppConfig(const WindowQuery &query,
 
     // Global policy is applied after every app and machine rule. Rules cannot
     // re-enable button resizing or override the standard size in this mode.
+    // 全局策略在所有应用配置和自动生成的规则之后应用。此模式下，任何规则都无法
+    // 重新启用按钮尺寸调整或覆盖标准尺寸。
     config.nativeAppControls = hasFormaControls(query.windowClass);
     config.geometry.independentBackground = m_userRules.independentButtonBackground;
     config.kosDecorationSelected = m_kosDecorationSelected;
@@ -419,6 +439,8 @@ void ButtonConfig::armKwinrcWatch()
     // replaces the file rather than writing through it, which drops the watch on
     // the file itself. Re-arming on the directory catches that. A kwinrc that
     // does not exist yet is caught the same way.
+    // 同时监视文件及其目录。编辑器和 kwriteconfig 可能通过替换文件来保存，
+    // 使对原文件的监视失效。目录事件可用于重新监视文件，也能发现后来创建的 kwinrc。
     if (!m_watcher.files().contains(m_kwinrcPath)) {
         m_watcher.addPath(m_kwinrcPath);
     }
@@ -434,6 +456,9 @@ void ButtonConfig::armKwinrcWatch()
         // `reconfigureEffect` has to be asked for by hand. Writing the choice in
         // System Settings changes kwinrc without any of that, so the file is
         // watched to notice.
+        // KWin 不会向特效报告装饰变化，只重新读取 `[Plugins] *Enabled` 和动画速度，
+        // `reconfigureEffect` 则需要显式调用。在系统设置中选择装饰只会改写 kwinrc，
+        // 因此通过监视该文件来察觉变化。
         QObject::connect(&m_watcher, &QFileSystemWatcher::fileChanged,
                          &m_context, [this](const QString &) {
                              recheckDecoration();
@@ -449,6 +474,7 @@ void ButtonConfig::recheckDecoration()
 {
     // Re-armed first: the watch is on the file's inode, and whatever changed it
     // has most likely just replaced it.
+    // 先重新建立监视。监视绑定的是文件的 inode，而刚才的修改很可能替换了文件。
     armKwinrcWatch();
 
     const bool selected = readKosDecorationSelected();
@@ -461,6 +487,8 @@ void ButtonConfig::recheckDecoration()
     // Nothing else has to be reloaded: the flag is resolved per window for
     // `decoratedWindows: "auto"`, and read directly for the panel's own gate.
     // Only what is already on screen has to be repainted.
+    // 无需重新加载其他配置。解析 `decoratedWindows: "auto"` 时会逐窗口使用此标志，
+    // 面板也会直接读取它以判断是否绘制。因此只需重绘已显示的内容。
     if (m_onDecorationChanged) {
         m_onDecorationChanged();
     }

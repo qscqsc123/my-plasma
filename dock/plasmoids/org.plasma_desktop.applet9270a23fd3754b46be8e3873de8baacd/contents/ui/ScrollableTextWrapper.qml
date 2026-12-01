@@ -7,6 +7,7 @@
 pragma ComponentBehavior: Bound
 
 // 预览中的文本容器：允许过长文本滚动，而不撑大弹窗。
+// Wrap preview text so long text can scroll without enlarging the popup.
 import QtQuick
 
 MouseArea {

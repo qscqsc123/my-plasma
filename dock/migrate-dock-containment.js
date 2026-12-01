@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // 把旧版装在普通面板里的 Dock 搬进专用容器；新机器使用预设，不需要运行本脚本。
+// Move Dock instances from legacy standard panels into the dedicated containment. New machines use the preset and can skip this script.
 
 (function () {
     var dockId = "org.plasma_desktop.applet9270a23fd3754b46be8e3873de8baacd";
     var panelType = "org.plasma_desktop.dockcontainment";
     // 第二次执行时核对已经搬入的实例，再保存顺序并删除空的旧面板。
+    // On the second run, verify the migrated instances, then save their order and remove the empty old panel.
     var pending = panels().filter(function (panel) {
         if (panel.type !== panelType) {
             return false;
@@ -73,6 +75,7 @@
     }
 
     // 搬的是既有小组件实例，不是重建同名组件，因此原配置会一起移动。
+    // Moving the existing widget instances preserves their configuration.
     for (var i = 0; i < widgets.length; ++i) {
         dock.addWidget(widgets[i]);
     }

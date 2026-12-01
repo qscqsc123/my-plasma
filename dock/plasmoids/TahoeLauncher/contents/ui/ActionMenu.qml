@@ -58,6 +58,7 @@ Item {
         items.forEach(function(actionItem) {
             if (actionItem.subActions) {
                 // This is a menu
+                // 这是一个菜单。
                 var submenuItem = contextSubmenuItemComponent.createObject(
                                           menu, { "actionItem" : actionItem });
 

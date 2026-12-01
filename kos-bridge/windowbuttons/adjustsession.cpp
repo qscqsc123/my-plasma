@@ -31,6 +31,8 @@ bool AdjustSession::begin(KWin::EffectWindow *window, const WindowQuery &query,
     // never be matched again: the adjustment would be lost the moment it was
     // made. Windows like that exist -- KWin's own surfaces, a client that has
     // not set a class yet -- and they simply cannot be tuned.
+    // 规则按窗口类匹配。KWin 自身的表面或尚未设置窗口类的客户端
+    // 无法在之后重新匹配，调整一做完就会丢失，因此不允许调整。
     if (query.windowClass.isEmpty()) {
         return false;
     }
@@ -69,6 +71,7 @@ bool AdjustSession::begin(KWin::EffectWindow *window, const WindowQuery &query,
     m_renderer->setAdjusting(window, true);
     // The draft starts as the geometry already on screen, so a session that is
     // entered and left again changes nothing and writes nothing.
+    // 草稿以屏幕上已有的几何为起点，直接进入再退出既不会改变几何，也不会写入文件。
     m_renderer->setPendingGeometry(window, m_geometry);
     return true;
 }
@@ -81,6 +84,8 @@ void AdjustSession::beginDrag(const QPointF &globalPos)
     // The panel's unclipped origin: on a window too small for the panel the
     // drawn rect is cut down to the window, and grabbing by the clipped corner
     // would make the panel jump the moment the pointer moved.
+    // 使用面板未裁剪的原点。窗口太小时，绘制矩形会被裁到窗口内，
+    // 若以裁剪后的角为抓取基准，指针一动面板就会跳变。
     const QRectF frame = m_window->frameGeometry();
     const QPointF origin =
         frame.topLeft() + panelOrigin(m_geometry, frame.size());
@@ -125,6 +130,8 @@ std::optional<PanelEdge> AdjustSession::edgeAt(const QPointF &globalPos) const
     // Panel-local, and deliberately against the *unclipped* origin: the grips
     // are drawn there, and on a window too small for the panel it is the part
     // that is drawn that is being pulled at.
+    // 使用面板局部坐标，以未裁剪的原点为基准。拖柄按这个原点绘制，
+    // 窗口太小时，用户拖动的是实际画出来的那部分。
     const QRectF frame = m_window->frameGeometry();
     return gripAt(m_geometry,
                   globalPos - frame.topLeft() - panelOrigin(m_geometry, frame.size()));
@@ -212,6 +219,7 @@ bool AdjustSession::commit()
     // Ended before the write, so that a write that fails leaves the panel
     // visibly back where the configuration puts it instead of showing an
     // adjustment that is not on disk.
+    // 先结束会话再写入。写入失败时，面板会明显回到配置指定的位置，避免显示未保存的调整。
     endSession();
 
     if (!changed) {
@@ -221,6 +229,8 @@ bool AdjustSession::commit()
         // A changed scope or overlay mode counts as a change even when the
         // geometry is identical, so switching between title/role and app scope
         // still updates the saved rule.
+        // 面板没移动时，保存相同几何只会重复记录同一个结果，还会让面板无故脱离用户配置。
+        // 即使几何相同，作用范围或叠加模式变化也算修改，因此在标题或角色范围与应用范围之间切换仍会更新规则。
         qInfo() << "KOS: the panel for" << m_query.windowClass
                 << "was not changed; nothing written";
         return true;
@@ -259,6 +269,7 @@ void AdjustSession::forgetWindow(KWin::EffectWindow *window)
     }
     // Deliberately no renderer calls: the window is being destroyed, and the
     // renderer has already dropped the draft and the adjust ring it held for it.
+    // 窗口正在销毁，渲染器已清除该窗口的草稿和调整环，因此这里不调用渲染器。
     m_window = nullptr;
     m_dragging = false;
     m_resizeEdge.reset();

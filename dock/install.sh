@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # 安装本目录的 Dock 组件，升级前保护现有布局。
+# Install the Dock components in this directory and protect the existing layout before upgrading.
 set -euo pipefail
 umask 077
 shopt -s nullglob
@@ -33,6 +34,7 @@ for src in "${packages[@]}"; do
     operation=--install
     if [[ -e $data/$relative || -L $data/$relative ]]; then
         # 应用商店装的 Tahoe 只有运行文件，仓库还有文档和打包资料。
+        # Tahoe installed from the app store contains only runtime files. The repository also includes documentation and packaging materials.
         if diff -qr -- "$src" "$data/$relative" >/dev/null 2>&1 \
             || { [[ $id == TahoeLauncher ]] \
                 && cmp -s -- "$src/metadata.json" "$data/$relative/metadata.json" \
@@ -77,6 +79,7 @@ for i in "${!packages[@]}"; do
             cp -a -- "$data/$relative" "$previous"
             if ! kpackagetool6 --type "$type" --upgrade "$src"; then
                 # --upgrade 可能已移除旧包。把失败产物移到备份后恢复原包。
+                # --upgrade may have removed the old package. Move the failed installation into the backup before restoring the original package.
                 if [[ -e $data/$relative || -L $data/$relative ]]; then
                     failed=$backup/failed/$relative
                     mkdir -p -- "$(dirname -- "$failed")"

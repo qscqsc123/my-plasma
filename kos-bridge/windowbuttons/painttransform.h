@@ -6,6 +6,7 @@ namespace KOS
 {
 
 // State of the pixels underneath the panel, copied from WindowPaintData.
+// 面板下方像素的状态，从 WindowPaintData 复制。
 struct PaintTransform {
     qreal xScale = 1.0;
     qreal yScale = 1.0;

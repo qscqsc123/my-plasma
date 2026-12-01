@@ -5,6 +5,7 @@
 */
 
 // 注册 Dock 的外观和行为配置页，供 Plasma 的小组件设置打开。
+// Register the Dock appearance and behavior pages in Plasma's widget settings.
 import QtQuick
 
 import org.kde.plasma.configuration

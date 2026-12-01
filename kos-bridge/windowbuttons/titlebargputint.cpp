@@ -16,6 +16,8 @@ namespace
 {
 // Match TintHistogram's upper median and +/-3 luma cluster, including integer
 // RGB truncation. This runs once for a single output texel, not per panel pixel.
+// 与 TintHistogram 一致，取上中位数并将亮度相差不超过 3 的样本归为一簇，RGB 运算同样采用整数截断。
+// 只为输出的一个纹素执行一次，不逐面板像素执行。
 const char ReduceFragment[] = R"(
 uniform sampler2D sampler;
 uniform int gutterWidth;
@@ -80,6 +82,7 @@ void main()
     if (tint.a == 0.0) tint = modulation;
     // The lights retain their own colors, but disappear with an invalid first
     // sample. A validated fallback keeps both the cover and lights visible.
+    // 信号灯按钮保留各自的颜色，但首个样本无效时会消失。使用已验证的回退值可让遮罩和按钮保持可见。
     fragColor = texture(sampler, texcoord0)
         * (tintBackground != 0 ? tint : vec4(tint.a));
 }
@@ -99,6 +102,8 @@ void main()
 
 // Scratch painting must not inherit clipping, blending, a write mask or an
 // unrelated FBO/texture unit. Restore raw bindings as well as KWin's shader stack.
+// 绘制到临时缓冲区时，不得继承裁剪、混合、写入遮罩或无关的 FBO、纹理单元。
+// 结束后既恢复底层绑定，也恢复 KWin 的着色器栈。
 class SavedState
 {
 public:
@@ -158,6 +163,8 @@ bool TitlebarGpuTint::initialize()
     m_attempted = true;
     // A rotated gutter swaps its long/short axes. One fixed square avoids
     // reallocating between windows, scales and output transforms (100 KiB).
+    // 旋转采样带会交换长轴和短轴。使用固定的正方形缓冲区（100 KiB），
+    // 避免在窗口、缩放比例或输出变换之间切换时重新分配。
     m_gutter = KWin::GLTexture::allocate(GL_RGBA8, QSize(TintProbeWidth, TintProbeWidth));
     m_color = KWin::GLTexture::allocate(GL_RGBA8, QSize(1, 1));
     if (!m_gutter || !m_color) return false;
@@ -196,6 +203,7 @@ bool TitlebarGpuTint::update(const KWin::RenderTarget &target, const QRect &gutt
     if (!initialize()) return false;
     const GLuint fbo = target.framebuffer()->handle();
     // Default/integer/missing-color targets cannot supply this normalized copy.
+    // 默认帧缓冲区、整数格式或没有颜色附件的目标无法提供这种归一化副本。
     if (!fbo) return false;
     glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo);
     if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) return false;
@@ -217,6 +225,7 @@ bool TitlebarGpuTint::update(const KWin::RenderTarget &target, const QRect &gutt
     glReadBuffer(previousReadBuffer);
 
     // The histogram is order-independent: no CPU row flip or rotation needed.
+    // 直方图与像素顺序无关，无需在 CPU 上翻转行或旋转图像。
     glBindFramebuffer(GL_FRAMEBUFFER, m_colorFbo->handle());
     glClearBufferfv(GL_COLOR, 0, transparent);
     glViewport(0, 0, 1, 1);

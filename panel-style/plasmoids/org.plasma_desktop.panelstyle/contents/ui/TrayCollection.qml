@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 
 // 挂接原生托盘和弹窗的排序代理；归属仍写入原生配置，样式只保存顺序。
+// Attach sorting proxies to the native tray and popup. Item placement stays in the native configuration, and the style saves only the order.
 import QtQuick
 import QtQml.Models
 import QtQuick.Window
@@ -56,6 +57,7 @@ Item {
     }
 
     // Keep the native models and delegates. The proxies only change presentation order.
+    // 保留原生模型和委托，代理只改变显示顺序。
     component OrderedItems: SortFilterProxyModel {
         id: ordered
         required property var order
@@ -82,6 +84,7 @@ Item {
     readonly property bool collectionOpen: trayState?.expanded === true && !trayState.activeApplet
 
     // Plasma normally excludes intrinsically hidden items, even when configured as hidden.
+    // Plasma 通常会排除自身处于隐藏状态的项目，即使它们也在配置中设为隐藏。
     DelegateModel { id: nativeRows; model: collection.nativeCollectionModel?.sourceModel ?? null }
 
     function filterCollectionRow(row, parentIndex): bool {

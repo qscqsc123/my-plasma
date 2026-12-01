@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # 从当前目录的源码编译 Bridge，不重启 KWin，也不改现有按钮规则。
+# Build Bridge from the source in this directory without restarting KWin or changing existing button rules.
 set -euo pipefail
 
 case ${1:-} in
@@ -45,6 +46,7 @@ destination=$plugin_dir/$plugin
 if ! cmp -s -- "$staged" "$destination"; then
     command -v sudo >/dev/null || { printf '系统安装需要 sudo。\n' >&2; exit 1; }
     # 把新文件放到同一目录再替换，已加载旧插件的 KWin 继续使用原文件。
+    # Stage the new file in the same directory before replacing the old one so KWin can keep using the file it already loaded.
     sudo bash -euc '
         directory=$(dirname -- "$2")
         install -d -- "$directory"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # 从当前目录的源码编译 KOS 窗口装饰，不重启 KWin，也不切换当前装饰。
+# Build the KOS window decoration from the source in this directory without restarting KWin or switching the active decoration.
 set -euo pipefail
 
 case ${1:-} in
@@ -45,6 +46,7 @@ destination=$plugin_dir/$plugin
 if ! cmp -s -- "$staged" "$destination"; then
     command -v sudo >/dev/null || { printf '系统安装需要 sudo。\n' >&2; exit 1; }
     # 用同目录的临时文件替换，避免覆盖正在映射到 KWin 的旧文件内容。
+    # Replace the file with a temporary file from the same directory to avoid overwriting the old contents still mapped into KWin.
     sudo bash -euc '
         directory=$(dirname -- "$2")
         install -d -- "$directory"

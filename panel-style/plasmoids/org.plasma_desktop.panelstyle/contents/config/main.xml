@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- 定义面板、任务图标和托盘的默认样式；托盘排序按托盘实例 ID 保存。 -->
+<!-- Define the default styles for the panel, task icons, and tray. Save tray order by tray instance ID. -->
 <kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
     <group name="General">
         <entry name="customBackground" type="Bool"><default>true</default></entry>

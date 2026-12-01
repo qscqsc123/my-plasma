@@ -125,19 +125,24 @@ T.ItemDelegate {
 		onEntered: {
 			// - When the movedWithKeyboard condition is broken, we do not want to
 			//   select the hovered item without moving the mouse.
+						// - movedWithKeyboard 条件不再成立时，如果鼠标没动，不选中它指向的项。
 			// - Don't highlight separators.
+						// - 不高亮分隔线。
 			// - Don't switch category items on hover if the setting isn't enabled
+						// - 未启用相应设置时，不在悬停时切换分类项。
 			if (listView.movedWithKeyboard) {
 				return
 			}
 
 			// forceActiveFocus() touches multiple items, so check for
 			// activeFocus first to be more efficient.
+						// forceActiveFocus() 会涉及多个项，先检查 activeFocus 可以减少开销。
 			if (!listView.activeFocus) {
 				listView.forceActiveFocus(Qt.MouseFocusReason)
 			}
 			// No need to check currentIndex first because it's
 			// built into QQuickListView::setCurrentIndex() already
+						// QQuickListView::setCurrentIndex() 已检查 currentIndex，无需事先再检查。
 			listView.currentIndex = index
 		}
 		onPositionChanged: {

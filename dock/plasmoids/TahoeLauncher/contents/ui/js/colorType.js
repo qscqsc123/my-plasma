@@ -5,6 +5,7 @@ function isDark(color) {
   var b = color.b;
 
   // Using the HSP value, determine whether the color is light or dark
+  // 根据 HSP 亮度值判断颜色偏亮还是偏暗。
   var colorArray = [r, g , b ].map(v => {
     if (v <= 0.03928) {
       return v / 12.92

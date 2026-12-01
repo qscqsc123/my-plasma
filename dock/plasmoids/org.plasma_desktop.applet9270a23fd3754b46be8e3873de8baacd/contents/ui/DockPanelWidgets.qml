@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 
 // 接入同一面板上的原生小组件，使它们与应用图标共享背景、排序和分隔线。
+// Integrate native widgets on the same panel so they share the background, ordering, and separators with application icons.
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
@@ -235,6 +236,7 @@ Item {
 
     // Keep the native edit actions and drag handles. Their background fills are
     // designed for a full-height panel and would cover the dock's own capsule.
+    // 保留原生编辑操作和拖动手柄。它们的背景填充是为占满面板高度而设计的，会遮住 Dock 自己的胶囊形背景。
     readonly property Item panelEditFill: panel?.children.find(item => item instanceof MouseArea
         && item.children.some(child => child instanceof PlasmaCore.ToolTipArea))
         ?.children.find(item => item instanceof Rectangle) ?? null
@@ -242,6 +244,7 @@ Item {
         && item.children.some(child => child instanceof Kirigami.Icon && String(child.source) === "transform-move")) ?? null
 
     // Only application drops are consumed here. Other drops go to the native panel.
+    // 此处只接收应用拖放，其他拖放交给原生面板。
     DropArea {
         id: applicationDropArea
         parent: group.dedicatedPanel ? group.panel : null
@@ -289,6 +292,7 @@ Item {
 
     // The application row is part of the dock itself. The native editor still
     // handles the individual applets and can drag them across this row.
+    // 应用图标行属于 Dock。各小组件仍由原生编辑器管理，也可以由它拖过这一行。
     Binding {
         target: group.dedicatedPanel ? group.panel.configOverlay : null
         property: "containmentMask"
@@ -373,6 +377,7 @@ Item {
 
     // Keep bindings per container instead of rebuilding them every time a widget is added.
     // Plasma derives the available height (or width) from these margins; its length hints stay native.
+    // 为每个容器保留各自的绑定，避免每次新增小组件都重建绑定。Plasma 根据这些边距计算可用高度或宽度，长度提示仍由原生机制提供。
     Component {
         id: slotAdapter
 
@@ -472,6 +477,7 @@ Item {
 
             // Keep the native applet parent for its lifecycle and context menu. Its
             // real geometry follows the space reserved in the application row.
+            // 保留小组件的原生父项，以维持其生命周期和右键菜单。实际几何尺寸和位置由应用图标行预留的空间决定。
             readonly property Binding inlineGeometry: Binding {
                 target: adapter.applet?.anchors ?? null
                 property: "fill"
@@ -598,6 +604,7 @@ Item {
                     && group.dock.isApplicationUrl(adapter.shortcut.url)
                 onTriggered: {
                     // Keep the original shortcut if the task manager cannot pin it.
+                    // 如果任务管理器无法固定快捷方式，保留原来的快捷方式。
                     if (adapter.shortcut && group.dock.addLauncher(adapter.shortcut.url)) {
                         adapter.removeShortcut?.trigger();
                     }

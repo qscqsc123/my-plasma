@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 
 // 面板样式入口：给宿主面板加自定义背景，并把样式应用到原生任务栏和托盘。
+// Panel style entry point. Add a custom background to the host panel and apply styles to the native task manager and tray.
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
@@ -12,6 +13,7 @@ PlasmoidItem {
     id: style
 
     // These geometry properties are shared by Panel.qml and Plasma's PanelView.
+    // 这些几何属性由 Panel.qml 和 Plasma 的 PanelView 共享。
     readonly property Item panelSurface: {
         if (Plasmoid.containment?.containmentType !== PlasmaCore.Containment.Panel) {
             return null;

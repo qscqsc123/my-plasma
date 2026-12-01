@@ -10,6 +10,8 @@ namespace KOS::WindowAppearance
 {
 // Resolved logical radii, in KWin order (TL, TR, BR, BL). The bridge owns
 // policy; the decoration consumes the result without loading another config.
+// 已解析的逻辑像素半径，按 KWin 的顺序排列（左上、右上、右下、左下）。
+// Bridge 负责策略，窗口装饰直接使用结果，无需另行加载配置。
 inline constexpr char DecorationControlsProperty[] = "_kos_native_decoration_controls";
 inline constexpr char DecorationRadiiProperty[] = "_kos_window_appearance_radii";
 inline constexpr char DecorationShadowProperty[] = "_kos_window_appearance_shadow";

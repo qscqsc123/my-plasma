@@ -297,6 +297,7 @@ QImage buildAdjustBar(qreal scale, const AdjustBarLayout &layout,
         }
 
         // Draw subtle separators between button groups on single-row layout.
+        // 单行布局中，在按钮组之间绘制淡分隔线。
         if (!layout.twoRows && (btn.action == AdjustAction::ModeHidden
             || (state.canToggleScope && btn.action == AdjustAction::ScopeApp))) {
             const qreal divX = localRect.right() + GroupGap / 2.0;

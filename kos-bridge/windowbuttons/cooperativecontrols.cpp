@@ -46,6 +46,7 @@ CooperativeControls::CooperativeControls(KWin::Display *display,
 }
 CooperativeControls::~CooperativeControls() {
     // Resources belong to clients. Keep late destroy requests valid after unload.
+    // 资源由客户端持有，卸载后仍须允许迟到的销毁请求正常处理。
     for (auto *entry : std::as_const(m_entries)) {
         kos_window_controls_v1_send_configure(entry->resource, ++m_serial, 0, entry->glyph);
         disconnect(entry->committed); disconnect(entry->destroyed);
@@ -73,6 +74,8 @@ void CooperativeControls::refresh() {
     // files. They are a reason to re-read policy, not to evict every window's
     // renderer state. In particular, legacy CSD overlays need their accepted
     // tint until a replacement sample is ready.
+    // 目录通知也可能来自无关设置和临时文件。收到通知只需重读策略，
+    // 不必清除各窗口的渲染状态，尤其是旧版 CSD 叠加层须保留已接受的颜色，直到新样本可用。
     for (auto *entry : std::as_const(m_entries)) {
         const auto previousSerial = entry->serial;
         offer(entry);
@@ -92,6 +95,8 @@ void CooperativeControls::offer(Entry *entry) {
         && (window->isNormalWindow() || window->isDialog()) && !window->isSpecialWindow()
         // showButtons is the legacy overlay policy. Existing self-drawn apps
         // are excluded there; their explicit surface negotiation supersedes it.
+        // showButtons 是旧的叠加层策略，本来就排除了现有的自绘应用，
+        // 此时以它们显式进行的表面协商为准。
         && !window->isFullScreen() && !window->hasDecoration()
         && (rect.isEmpty() || QRectF(QPointF(), window->window()->bufferGeometry().size()).contains(rect));
     const uint32_t glyph = config.glyphMode == GlyphMode::Hover ? 1 : 0;
@@ -108,6 +113,7 @@ void CooperativeControls::commit(Entry *entry) {
     if (entry->acknowledged) { entry->active = entry->offered; entry->acknowledged = false; }
     // Never allocate/draw from rejected dimensions while waiting for fallback
     // acknowledgement. Keep the last accepted layout until the handoff frame.
+    // 等待回退确认时，切勿用已拒绝的尺寸分配资源或绘制。保留上次接受的布局，直到切换那一帧。
     if (entry->offered || !entry->active) {
         entry->rect = entry->pendingRect;
         entry->buttons = entry->pendingButtons;
@@ -201,6 +207,7 @@ void CooperativeControls::buttons(wl_client *, wl_resource *resource, wl_array *
         entry->pendingRect = entry->pendingRect.isEmpty() ? rect : entry->pendingRect.united(rect);
     }
     // Bound texture/damage regions even when buttons are placed far apart.
+    // 即使按钮相隔很远，也要限制纹理和重绘区域的范围。
     entry->valid = entry->valid && entry->pendingRect.width() <= 4096 && entry->pendingRect.height() <= 4096;
     entry->requested = enabled == 1;
     entry->owner->offer(entry);

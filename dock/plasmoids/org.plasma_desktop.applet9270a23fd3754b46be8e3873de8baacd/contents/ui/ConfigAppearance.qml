@@ -6,6 +6,7 @@
 */
 
 // Dock 外观设置：图标、放大效果、颜色、间距和背景。
+// Dock appearance settings for icons, magnification, colors, spacing, and backgrounds.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -72,6 +73,7 @@ KCMUtils.SimpleKCM {
     property bool cfg_tooltipControls
 
     // 保留旧版配置字段的绑定，以便继续读取已保存的设置。
+    // Keep bindings for legacy configuration fields so saved settings can still be read.
     property alias cfg_fill: fill.checked
     property alias cfg_maxStripes: maxStripes.value
     property alias cfg_forceStripes: forceStripes.checked
@@ -89,6 +91,7 @@ KCMUtils.SimpleKCM {
 
     Kirigami.FormLayout {
         // 图标大小、间距和程序坞留白统一使用像素。
+        // Measure icon size, spacing, and Dock padding in pixels.
         Item {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: i18nc("@title:group", "图标与尺寸")
@@ -147,6 +150,7 @@ KCMUtils.SimpleKCM {
         }
 
         // 启用图标缩放后才显示倍率和影响范围。
+        // Show the magnification factor and range only when icon magnification is enabled.
         Item {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: i18nc("@title:group", "缩放与动画")
@@ -210,6 +214,7 @@ KCMUtils.SimpleKCM {
         }
 
         // 背景样式的顺序与保存的枚举值对应。
+        // Background styles follow the order of the stored enum values.
         Item {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: i18nc("@title:group", "程序坞背景与边框")
@@ -390,6 +395,7 @@ KCMUtils.SimpleKCM {
         }
 
         // 音频控件依赖 Plasma 音频模块。
+        // Audio controls depend on the Plasma audio module.
         Item {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: i18nc("@title:group", "预览与指示器")
@@ -498,6 +504,7 @@ KCMUtils.SimpleKCM {
         }
 
         // 隐藏控件用于承接旧版配置字段的绑定。
+        // Hidden controls retain bindings for legacy configuration fields.
         Item {
             visible: false
             QQC2.ComboBox { id: taskMaxWidth; model: [] }

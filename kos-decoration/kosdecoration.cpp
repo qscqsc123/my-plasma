@@ -24,11 +24,14 @@ namespace KOS
 namespace
 {
 // Logical pixels; native decoration painting follows the output scale.
+// 以逻辑像素为单位，原生窗口装饰按输出设备的缩放比例绘制。
 constexpr qreal TitleBarHeight = 34.0;
 // The window has no visible side or bottom frame, so resizing relies entirely
 // on this invisible grab margin.
+// 窗口的两侧和底部没有可见边框，因此完全依靠这片不可见的拖拽边缘调整大小。
 constexpr qreal ResizeGrab = 4.0;
 // Minimum caption clearance; button groups reserve additional space.
+// 窗口标题的最小留白，按钮组会额外预留空间。
 constexpr qreal CaptionSideMargin = 8.0;
 }
 
@@ -89,6 +92,7 @@ bool KosDecoration::init()
     updateLayout();
 
     // Geometry-affecting changes.
+    // 影响几何布局的变更。
     connect(client, &KDecoration3::DecoratedWindow::maximizedChanged,
             this, &KosDecoration::updateLayout);
     connect(client, &KDecoration3::DecoratedWindow::shadedChanged,
@@ -101,17 +105,23 @@ bool KosDecoration::init()
             this, &KosDecoration::updateLayout);
     // The borders are snapped against nextScale(), so a pending scale change
     // has to re-run the layout even before it becomes current.
+    // 边框按 nextScale() 对齐到像素网格，因此待应用的缩放比例一旦变化，
+    // 即使尚未成为当前比例，也要重新计算布局。
     connect(client, &KDecoration3::DecoratedWindow::nextScaleChanged,
             this, &KosDecoration::updateLayout);
 
     // setBorders() only reaches borders() once the compositor applies the next
     // state, so the title bar rect is refreshed from the applied value rather
     // than from the requested one.
+    // 合成器应用下一状态后，borders() 才会返回 setBorders() 设置的值，
+    // 因此标题栏矩形根据已应用的边框值更新。
     connect(this, &KDecoration3::Decoration::bordersChanged,
             this, &KosDecoration::updateDerivedGeometry);
 
     // Repaint-only changes. Activation greys the caption and the outline, so
     // the whole decoration is invalidated rather than just the caption.
+    // 仅需重绘的变更。窗口激活状态会影响标题和轮廓是否变灰，
+    // 因此将整个装饰标记为需要重绘。
     connect(client, &KDecoration3::DecoratedWindow::activeChanged,
             this, qOverload<>(&KosDecoration::update));
     connect(client, &KDecoration3::DecoratedWindow::paletteChanged,
@@ -142,12 +152,17 @@ void KosDecoration::updateLayout()
     // covered by neither of them in full, which reads as a seam. These are the
     // buffered properties, so they are snapped against the scale they will be
     // applied with, not the current one.
+    // 边框必须对齐到整设备像素。分数缩放下，例如缩放比例为 1.25 时，
+    // 34 个逻辑像素对应 42.5 个设备像素。标题栏和客户端表面都无法完整覆盖
+    // 交界处的那一行像素，于是出现可见的接缝。这些属性会缓冲，
+    // 因此按应用它们时的缩放比例对齐。
     const qreal scale = client->nextScale();
     const auto snap = [scale](qreal value) {
         return KDecoration3::snapToPixelGrid(value, scale);
     };
 
     // No visible side or bottom frame in either state.
+    // 最大化和非最大化状态下，两侧和底部都没有可见边框。
     setBorders(QMarginsF(0, snap(TitleBarHeight), 0, 0));
     setResizeOnlyBorders(maximized
         ? QMarginsF(0, 0, 0, 0)
@@ -156,10 +171,14 @@ void KosDecoration::updateLayout()
     // Geometry policy belongs to kos-bridge. The resolved corner property
     // shapes the titlebar, and the shadow property relays DecorationShadow.
     // Do not write another native radius or outline here.
+    // 几何策略由 kos-bridge 负责。已解析的圆角属性决定标题栏的形状，
+    // 阴影属性传递 DecorationShadow。这里无需再设置原生圆角半径或轮廓。
 
     // Runs again on bordersChanged() when the new borders are actually
     // applied; calling it here as well covers the changes that move nothing
     // buffered, such as the window being resized.
+    // 新边框实际生效时，bordersChanged() 会再次触发此方法。
+    // 此处也调用它，以处理窗口尺寸变化等不会改变缓冲属性的情况。
     updateDerivedGeometry();
 }
 
@@ -204,6 +223,7 @@ QColor KosDecoration::barColor() const
     }
 
     // The native controls share this titlebar; no background sampling.
+    // 原生控件和标题栏共用同一背景，无需采样。
     return client->palette().color(QPalette::Window);
 }
 
@@ -229,6 +249,8 @@ void KosDecoration::paintTitleBar(QPainter *painter)
 
     // The bridge resolves one contour for content, decoration and shadow.
     // Without the bridge property this decoration retains its square bar.
+    // Bridge 为窗口内容、装饰和阴影解析出同一份轮廓。
+    // 缺少 Bridge 提供的属性时，此装饰的标题栏保持直角。
     painter->save();
     painter->setPen(Qt::NoPen);
     painter->setBrush(barColor());
@@ -241,6 +263,8 @@ void KosDecoration::paintTitleBar(QPainter *painter)
         strip.addRect(bar);
         // Fill the intersection instead of applying an aliased painter
         // clip: the atlas must retain antialiased, transparent top corners.
+        // 直接填充交集，避免使用带锯齿的绘制裁剪，
+        // 让纹理图集保留带抗锯齿过渡的透明上角。
         painter->drawPath(WindowAppearance::contourPath(
             QRectF(QPointF(), size()), corners, 0.0).intersected(strip));
     } else {
@@ -254,6 +278,9 @@ void KosDecoration::paintTitleBar(QPainter *painter)
     // decoration and the client. The top edge is similarly bare -- KWin is not
     // asked for a frame around the window either (see updateLayout), so there
     // is nothing for one to line up with.
+    // 标题栏的上下边缘都不绘制细线。macOS 将标题栏和内容区连成一个连续的表面，
+    // 在下边缘画细线会让装饰与客户端之间看起来像是裂开了。上边缘同样留空，
+    // 因为这里也未要求 KWin 给窗口绘制外框（见 updateLayout），没有可供对齐的边框。
 }
 
 void KosDecoration::paintCaption(QPainter *painter)
@@ -270,6 +297,7 @@ void KosDecoration::paintCaption(QPainter *painter)
     }
 
     // Keep the caption centered and elide before either native button group.
+    // 保持窗口标题居中，空间不足时用省略号截断，以免碰到任一侧原生按钮组。
     const qreal margin = std::max({CaptionSideMargin,
         m_leftButtons ? m_leftButtons->geometry().width()+16 : 0.,
         m_rightButtons ? m_rightButtons->geometry().width()+16 : 0.});
@@ -309,6 +337,11 @@ void KosDecoration::paint(QPainter *painter, const QRectF &repaintArea)
     // partly covered, which reads as a seam against the client below it. The
     // compositor already limits what it takes from this painter, so the clip
     // only did harm.
+    // 这里有意不使用 repaintArea 裁剪。KWin 传入的是整数逻辑像素，分数缩放时，
+    // 其下边缘可能落在设备像素中间。例如缩放比例为 1.25 时，34 个逻辑像素对应
+    // 42.5 个设备像素。在那里裁剪启用了抗锯齿的画笔，会使标题栏最后一行设备像素
+    // 仅被部分覆盖，与下方客户端之间出现可见的接缝。合成器已经限制了取用的绘制区域，
+    // 额外裁剪只会造成上述问题。
     Q_UNUSED(repaintArea)
 
     painter->save();

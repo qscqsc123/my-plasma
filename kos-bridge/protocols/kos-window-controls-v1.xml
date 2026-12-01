@@ -7,6 +7,10 @@
       Only one controls object per surface is supported. Declaration also opts
       the surface out of legacy overlay placement, including while inactive.
     </description>
+    <!--
+      在表面本地坐标中协作绘制窗口控件。客户端继续自行绘制控件，直到 configure
+      授权接管。每个表面只支持一个控件对象。声明控件后，即使未激活，该表面也不再使用旧版叠加定位。
+    -->
     <request name="get_controls">
       <arg name="id" type="new_id" interface="kos_window_controls_v1"/>
       <arg name="surface" type="object" interface="wl_surface"/>
@@ -21,6 +25,11 @@
         draws no background. enabled=0 retains the declaration but requests
         self drawing. Out-of-bounds or unsupported layouts are not accepted.
       </description>
+      <!--
+        待提交的布局使用表面逻辑坐标。位置、尺寸、直径和间距在下次 wl_surface.commit
+        时生效。按钮从左到右依次为最大化、最小化、关闭。合成器不绘制背景。
+        enabled=0 保留声明，但请求客户端自行绘制。不接受越界或不受支持的布局。
+      -->
       <arg name="x" type="fixed"/><arg name="y" type="fixed"/>
       <arg name="width" type="fixed"/><arg name="height" type="fixed"/>
       <arg name="diameter" type="fixed"/><arg name="gap" type="fixed"/>
@@ -31,6 +40,10 @@
         Acknowledge the latest configure after switching client drawing. Ownership
         changes on the next wl_surface.commit. A stale serial is ignored.
       </description>
+      <!--
+        让绘制控制权与客户端内容同步。客户端切换绘制方式后确认最新的 configure。
+        绘制控制权在下次 wl_surface.commit 时变更，过期的序列号会被忽略。
+      -->
       <arg name="serial" type="uint"/>
     </request>
     <request name="destroy" type="destructor"/>
@@ -41,6 +54,11 @@
         The client must ack this serial and commit a frame even when active has
         not changed. Loss of the manager requires immediate client fallback.
       </description>
+      <!--
+        通知接管状态和共用图标策略。active=1 要求客户端隐藏控件，active=0 要求客户端自行绘制。
+        glyph_mode 为 0 时始终显示图标，为 1 时悬停显示，回退期间也遵循此策略。
+        即使 active 未变化，客户端也必须确认此序列号并提交一帧。管理器丢失时，客户端须立即回退到自行绘制。
+      -->
       <arg name="serial" type="uint"/><arg name="active" type="uint"/>
       <arg name="glyph_mode" type="uint"/>
     </event>
@@ -56,6 +74,14 @@
         enabled=0 retains declaration but requests client drawing. Version 1
         set_region remains supported; new clients use set_buttons exclusively.
       </description>
+      <!--
+        原子替换完整按钮列表。每个条目包含五个采用本机字节序的 32 位字，依次为动作
+        （0=最大化或还原，1=最小化，2=关闭）和表面逻辑坐标中的有符号 24.8 定点 x、y、宽、高。
+        矩形表示可见的圆形按钮，宽高须相等且介于 6 和 40 之间。每种动作最多出现一次，各按钮不得重叠。
+        数组顺序不决定位置。空列表不绘制或拦截任何内容。列表在表面提交时替换旧布局，省略的按钮随之消失。
+        无效列表请求客户端回退到自行绘制。enabled=0 保留声明，但请求客户端自行绘制。
+        仍支持第 1 版的 set_region，新客户端只使用 set_buttons。
+      -->
       <arg name="buttons" type="array"/>
       <arg name="enabled" type="uint"/>
     </request>

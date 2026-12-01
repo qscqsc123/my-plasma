@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # 安装或更新当前源码中的四个组件。桌面预设由 init-desktop.sh 单独应用。
+# Install or update the four components in this source tree. Apply the desktop preset separately with init-desktop.sh.
 set -euo pipefail
 umask 077
 
@@ -32,6 +33,7 @@ for tool in pgrep flock; do
 done
 
 # 防止误开两个一键安装器，同时停启 Shell 或写同一套构建目录。
+# Prevent concurrent installer runs from restarting Plasma Shell or writing to the same build directories.
 mkdir -p -- "$state"
 exec 9>"$state/install_all_plugin.lock"
 flock -n 9 || die '已有一键安装在运行。'
@@ -64,6 +66,7 @@ plan_plasma() {
         esac
     done
     # 新装和相同版本可在 Shell 运行时处理。只有需要卸载旧包才暂停。
+    # Handle fresh installs and identical versions while Plasma Shell is running. Stop it only when removing an old package.
     if $needs_shell_stop && shell_pids=$(pgrep -u "$EUID" -x plasmashell); then
         main_pid=$(systemctl --user show --property=MainPID --value "$shell_service" 2>/dev/null) \
             || die '无法自动停止 Plasma Shell。请先手动停止它，然后重跑安装。'
@@ -78,6 +81,8 @@ plan_plasma
 
 # Arch 的运行包与编译依赖分开。先让 pacman 检查已满足的包，也接受提供相同依赖的替代包。
 # 显式提供开发环境时交给 CMake 查找，方便从独立 SDK 编译。
+# Arch separates runtime packages from build dependencies. Ask pacman which dependencies are already satisfied, including by alternative providers.
+# When a development environment is specified explicitly, let CMake find the dependencies so an independent SDK can be used.
 if [[ -f /etc/arch-release && -z ${CMAKE_PREFIX_PATH:-}${ECM_DIR:-}${VULKAN_SDK:-} ]] \
     && command -v pacman >/dev/null; then
     arch_deps=(base-devel cmake ninja extra-cmake-modules vulkan-headers kwin kdecoration
@@ -95,6 +100,7 @@ if [[ -f /etc/arch-release && -z ${CMAKE_PREFIX_PATH:-}${ECM_DIR:-}${VULKAN_SDK:
 fi
 
 # 两个插件都编译成功后才开始更新，避免缺开发包时只更新一半。
+# Build both plugins before updating either one so missing development packages cannot cause a partial update.
 for component in "${kwin_components[@]}"; do
     printf '\n正在编译 %s…\n' "$component"
     bash "$root/$component/install.sh" --stage-only \
@@ -106,6 +112,7 @@ for component in "${kwin_components[@]}"; do
 done
 
 # 编译和 sudo 期间会话可能变化，停 Shell 前重新检查。安装器还会自行复查并备份。
+# The session may change during the build or sudo. Check it again before stopping Plasma Shell. The installers also recheck and back up the layout.
 plan_plasma
 if $needs_shell_stop; then
     printf '\n正在短暂停止 Plasma Shell，升级后会自动恢复…\n'

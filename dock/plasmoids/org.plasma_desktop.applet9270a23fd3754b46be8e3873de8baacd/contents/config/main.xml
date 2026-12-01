@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Dock 设置的类型和默认值；用户修改后的值保存在对应小组件实例里。 -->
+<!-- Dock setting types and defaults. User changes are stored in the corresponding widget instance. -->
 <kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
@@ -106,6 +107,7 @@
     <entry name="launchers" type="StringList">
       <label>The list of launcher tasks on the widget. Usually .desktop file or executable URLs. Special URLs such as preferred://browser that expand to default applications are supported.</label>
       <!-- 当前桌面的固定项从左到右；新实例使用此顺序，已有实例保留自己的排序。 -->
+      <!-- Pinned items on the current desktop, from left to right. New instances use this order and existing instances keep their own. -->
       <default>applications:systemsettings.desktop,preferred://filemanager,applications:wechat.desktop,applications:qq.desktop,preferred://browser,applications:vscode-agents.desktop,applications:com.microsoft.VSCode.desktop,applications:steam.desktop</default>
     </entry>
     <entry name="middleClickAction" type="Enum">

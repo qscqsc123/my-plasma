@@ -35,6 +35,7 @@ public:
         QPointer<QObject> shadowGuard(shadow), outlineGuard(outline), frameGuard(frame);
         // forget deliberately does not dereference the already-deleted window.
         // nullptr is sufficient as a tracking key in this teardown fixture.
+        // forget 刻意避免解引用已删除的窗口。这个销毁测试用 nullptr 作为跟踪键即可。
         auto &state = manager.m_windows[nullptr];
         state.continuousBounds = bounds;
         state.sceneShadow = shadow;
@@ -63,6 +64,7 @@ public:
 
         // Live restoration must still remove scene additions. Its synchronous
         // geometry callback re-enters both restoreAll and forget.
+        // 恢复仍存活的窗口时，必须移除新增的场景项。同步几何回调会再次进入 restoreAll 和 forget。
         KWin::Item liveParent;
         auto *liveBounds = new KWin::Item(&liveParent);
         liveBounds->setParent(&liveParent);
@@ -86,6 +88,7 @@ public:
 
         // A late Mime app ID restores a single live window, rather than using
         // forget (which deliberately leaves scene nodes until window teardown).
+        // 迟到的 MIME 应用 ID 会触发单个存活窗口的恢复，无需调用 forget。后者刻意把场景节点留到窗口销毁时清理。
         KWin::Item singleParent;
         auto *singleBounds = new KWin::Item(&singleParent);
         singleBounds->setParent(&singleParent);

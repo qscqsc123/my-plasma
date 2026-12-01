@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # 套用默认主屏布局：补装缺少的 Plasma 小组件，备份后创建顶栏和 Dock。
 # 安装或更新全部组件请用 install_all_plugin.sh；此脚本不编译 KWin 插件。
+# Apply the default primary-screen layout: install missing Plasma widgets and create the top panel and Dock after backing up the layout.
+# Use install_all_plugin.sh to install or update every component. This script does not build KWin plugins.
 set -euo pipefail
 umask 077
 
@@ -52,6 +54,7 @@ $(<"$root/current-desktop.js")"
 if $with_kwin; then
     command -v kwriteconfig6 >/dev/null || die '缺少 kwriteconfig6。'
     # Bridge 必须已出现在 KWin 列表，装饰插件必须在 Qt 的插件路径中。
+    # Bridge must appear in the KWin effect list, and the decoration plugin must be on the Qt plugin path.
     effects=$(qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.listOfEffects) || die '无法查询 KWin 特效。'
     grep -Fxq kos_bridge <<<"$effects" || die 'KWin 没有识别 kos_bridge，请按 kos-bridge/README.md 安装并重新登录。'
     plugin_dir=''
@@ -83,6 +86,7 @@ if grep -Fxq MY_PLASMA_NEEDS_REPLACE <<<"$preview"; then
 fi
 
 # 记录初始化前存在的文件；对于新账户，备份中没有的文件回滚时应移除。
+# Record which files existed before initialization. For a new account, rollback removes files absent from the backup.
 mkdir -p -- "$state/my-plasma"
 backup=$(mktemp -d "$state/my-plasma/before-init.XXXXXX")
 for file in plasma-org.kde.plasma.desktop-appletsrc plasmashellrc kwinrc; do
@@ -109,6 +113,7 @@ done
 
 result=$(evaluate apply) || die '应用布局时 Plasma Shell 调用失败。'
 # Shell 启动后的前 20 秒可能仍使用旧包列表。这个状态是在创建任何面板前返回的。
+# Plasma Shell may use its old package list for the first 20 seconds after startup. It returns this status before creating any panels.
 if grep -Fxq MY_PLASMA_WAITING <<<"$result"; then
     printf '%s\n' '等待 Plasma 刷新刚安装的小组件列表（最多 24 秒）……'
     deadline=$((SECONDS + 24))
@@ -125,6 +130,7 @@ grep -Eq '^MY_PLASMA_(APPLIED|UNCHANGED)$' <<<"$result" || die '布局未应用�
 
 if $with_kwin; then
     # 应用覆盖规则已经编入 Bridge，初始化只设置 KWin 的插件开关。
+    # Application overrides are built into Bridge. Initialization only sets the KWin plugin options.
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library kos_decoration
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme KOS
     kwriteconfig6 --file kwinrc --group Plugins --key kos_bridgeEnabled --type bool true

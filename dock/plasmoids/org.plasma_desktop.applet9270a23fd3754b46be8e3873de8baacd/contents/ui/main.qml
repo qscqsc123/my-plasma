@@ -6,6 +6,7 @@
 pragma ComponentBehavior: Bound
 
 // Dock 小组件入口：连接任务模型、应用布局、背景和同面板的其他小组件。
+// Dock widget entry point connecting the task model, application layout, background, and other widgets on the panel.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
@@ -28,6 +29,7 @@ PlasmoidItem {
     id: tasks
 
     // 小组件自行绘制程序坞背景，桌面容器无需再画一层外框。
+    // The widget draws its own background, so the desktop containment need not add a frame.
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
 
     Binding {
@@ -38,6 +40,7 @@ PlasmoidItem {
     }
 
     // 优先使用 Plasma 面板的停靠边缘判断方向，独立窗口则根据容器尺寸判断。
+    // Use the Plasma panel edge to determine orientation when available, or the containment size in a standalone window.
     readonly property bool vertical: {
         if (Plasmoid.location === PlasmaCore.Types.LeftEdge || Plasmoid.location === PlasmaCore.Types.RightEdge) {
             return true;
@@ -82,6 +85,7 @@ PlasmoidItem {
     // We just hang the task manager upside down to achieve that.
     // This mirrors the tasks and group dialog as well, so we un-rotate them
     // to fix that (see Task.qml and GroupDialog.qml).
+    // QML Flow 不支持自下而上排列，所以将任务管理器倒转。任务和组对话框也随之倒转，分别在 Task.qml 和 GroupDialog.qml 中转回去。
     rotation: Plasmoid.configuration.reverseMode && vertical ? 180 : 0
 
     readonly property bool shouldShrinkToZero: tasksCount === 0
@@ -105,6 +109,7 @@ PlasmoidItem {
         ? Plasmoid.configuration.horizontalPadding
         : 10
     // 设置值是额外留白，指示点与边框所需的空间另由布局计算。
+    // The setting adds extra padding. The layout separately accounts for the indicator dots and border.
     readonly property int verticalPadding: 4 + (Plasmoid.configuration.verticalPadding ?? 0)
     readonly property int elevation: Plasmoid.configuration.elevation !== undefined
         ? Plasmoid.configuration.elevation
@@ -231,6 +236,7 @@ PlasmoidItem {
     readonly property int runningIndicatorGap: 2
     readonly property int crossAxisPadding: vertical ? horizontalPadding : verticalPadding
     // 只扩大指示点所在的一侧，留出边框和至少一个像素的余量。
+    // Enlarge only the indicator side, allowing room for the border and at least one extra pixel.
     readonly property int indicatorSidePadding: Math.max(crossAxisPadding,
         runningIndicatorGap + runningIndicatorSize + containerBorderWidth + 1)
     readonly property real indicatorCenterOffset: (indicatorSidePadding - crossAxisPadding) / 2
@@ -240,6 +246,7 @@ PlasmoidItem {
 
     // Grow the panel when the dock settings need more space. Leave a manually
     // selected larger thickness alone, and don't interfere with the resize handle.
+    // Dock 设置需要更多空间时加厚面板，但保留手动选定的较大厚度，也不干预调整大小的手柄。
     Timer {
         interval: 0
         running: tasks.autoAdjustPanelThickness && tasks.panelWindow?.thickness > 0
@@ -253,11 +260,13 @@ PlasmoidItem {
     readonly property list<string> dockSeparatorApps: Plasmoid.configuration.dockSeparatorApps ?? []
 
     // 保留 TasksModel 的原始行号，只用可见任务计算程序坞尺寸和快捷键顺序。
+    // Preserve the original TasksModel row numbers but use only visible tasks to size the Dock and order shortcuts.
     readonly property list<Task> visibleTasks: Array.from(taskList.children)
         .filter(item => item instanceof Task && item.shownInDock).sort((first, second) => first.index - second.index)
     readonly property var flowItems: panelWidgets.flowItems
     readonly property list<Task> dividerTasks: {
         // 分隔线随应用排序移动，同一应用有多个窗口时只画在第一个图标前。
+        // Separators follow the application order. For apps with multiple windows, draw the separator only before the first icon.
         const remaining = new Set(dockSeparatorApps);
         return visibleTasks.filter((task, index) => remaining.delete(task.separatorKey)
             && (index > 0 || hasWidgetBeforeFirstTask));
@@ -311,6 +320,7 @@ PlasmoidItem {
             fullLength = vertical ? (parent ? parent.height : 1080) : (parent ? parent.width : 1920);
         }
         // Reserve a 48px safety margin so the dock never touches the screen corners
+        // 预留 48 像素的安全边距，避免 Dock 碰到屏幕角落。
         return Math.max(300, fullLength - 48);
     }
 
@@ -432,6 +442,7 @@ PlasmoidItem {
         || Plasmoid.containment?.containmentType === PlasmaCore.Containment.CustomPanel
 
     // 只有面板内的程序坞才需要补偿容器内边距，桌面小组件应留在自己的边界内。
+    // Compensate for containment padding only in a panel. A desktop widget should stay within its own bounds.
     readonly property Item containmentItem: {
         if (!inPanel) {
             return null;
@@ -515,6 +526,7 @@ PlasmoidItem {
     }
 
     // 原生面板容器中的组件和程序坞共享胶囊背景。
+    // Widgets in the native panel containment share the Dock's capsule background.
     Binding {
         target: Plasmoid.containment
         property: "backgroundHints"
@@ -560,7 +572,7 @@ PlasmoidItem {
         return DBus.SessionBus.asyncCall({service: "org.kde.KWin.Effect.WindowView1", path: "/org/kde/KWin/Effect/WindowView1", iface: "org.kde.KWin.Effect.WindowView1", member: "activate", arguments: [winIds.map(s => String(s))], signature: "(as)"});
     }
 
-    function publishIconGeometries(taskItems: /*list<Item>*/var): void {
+    function publishIconGeometries(taskItems: /*list<Item> — 任务项列表*/var): void {
         if (TaskTools.taskManagerInstanceCount >= 2) {
             return;
         }
@@ -589,6 +601,7 @@ PlasmoidItem {
 
                 // During destruction required properties such as item.model can go null for a while,
                 // so in paths that can trigger on those moments, they need to be guarded
+                // 销毁期间，item.model 等必需属性可能暂时为 null。此时仍可能执行的路径必须先检查它们。
                 if (item?.model?.IsStartup && item.model.HasLauncher) {
                     ++startupsWithLaunchers;
                 }
@@ -635,7 +648,7 @@ PlasmoidItem {
             Plasmoid.configuration.groupingLauncherUrlBlacklist = groupingLauncherUrlBlacklist;
         }
 
-        function sortModeEnumValue(index: int): /*TaskManager.TasksModel.SortMode*/ int {
+        function sortModeEnumValue(index: int): /*TaskManager.TasksModel.SortMode — 排序模式枚举*/ int {
             switch (index) {
             case 0:
                 return TaskManager.TasksModel.SortDisabled;
@@ -648,6 +661,7 @@ PlasmoidItem {
             case 4:
                 return TaskManager.TasksModel.SortActivity;
             // 5 is SortLastActivated, skipped
+            // 5 对应 SortLastActivated，此处跳过。
             case 6:
                 return TaskManager.TasksModel.SortWindowPositionHorizontal;
             default:
@@ -655,7 +669,7 @@ PlasmoidItem {
             }
         }
 
-        function groupModeEnumValue(index: int): /*TaskManager.TasksModel.GroupMode*/ int {
+        function groupModeEnumValue(index: int): /*TaskManager.TasksModel.GroupMode — 分组模式枚举*/ int {
             switch (index) {
             case 0:
                 return TaskManager.TasksModel.GroupDisabled;
@@ -670,6 +684,7 @@ PlasmoidItem {
             groupingLauncherUrlBlacklist = Plasmoid.configuration.groupingLauncherUrlBlacklist;
 
             // Only hook up view only after the above churn is done.
+            // 等上面的变更都处理完后再连接视图。
             taskRepeater.model = tasksModel;
         }
     }
@@ -752,6 +767,7 @@ PlasmoidItem {
             // This is on a timer because the panel may not have
             // settled into position yet when the location prop-
             // erty updates.
+            // 使用定时器，因为 location 属性更新时，面板可能还没有移动到最终位置。
             iconGeometryTimer.start();
         }
     }
@@ -825,6 +841,7 @@ PlasmoidItem {
         }
 
         // Save drag data
+        // 保存拖动数据。
         Item {
             id: dragHelper
 
@@ -862,6 +879,7 @@ PlasmoidItem {
 
                 // Otherwise we'll just start a new instance of the application with the URLs as argument,
                 // as you probably don't expect some of your files to open in the app and others to spawn launchers.
+                // 否则，把这些 URL 作为参数启动一个新的应用实例，因为用户大概不会希望部分文件在应用中打开、另一部分却生成启动器。
                 tasksModel.requestOpenUrls((hoveredItem as Task).modelIndex(), urls);
             }
         }
@@ -916,6 +934,7 @@ PlasmoidItem {
             }
 
             // 程序坞支持纯色、透明、半透明、系统模糊和液态玻璃背景。
+            // The Dock supports solid, transparent, translucent, system blur, and liquid glass backgrounds.
             LiquidGlassBackground {
                 id: dockBackground
                 parent: panelWidgets.backgroundHost ?? tmf
@@ -1023,7 +1042,9 @@ PlasmoidItem {
     }
 
     // This is called by plasmashell in response to a Meta+number shortcut.
+    // plasmashell 响应 Meta+数字 快捷键时调用此函数。
     // TODO: Change type to int
+    // 待办：将类型改为 int。
     function activateTaskAtIndex(index: var): void {
         if (typeof index !== "number") {
             return;
@@ -1047,6 +1068,7 @@ PlasmoidItem {
 
     function shouldBeMirrored(reverseMode, layoutDirection, vertical): bool {
         // LayoutMirroring is only horizontal
+        // LayoutMirroring 只支持水平镜像。
         if (vertical) {
             return layoutDirection === Qt.RightToLeft;
         }

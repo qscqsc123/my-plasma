@@ -12,6 +12,8 @@ namespace KOS
 // `windowRole()` is empty on Wayland -- KWin's Wayland backend has no window
 // role to report (`waylandwindow.cpp`) -- which is why a rule that sets a role
 // simply never matches here and why adjustments use the caption as a fallback.
+// 从窗口读取规则可匹配的四个字段。KWin 的 Wayland 后端没有窗口角色可报告
+// （见 `waylandwindow.cpp`），所以 `windowRole()` 为空，指定角色的规则在这里无法匹配，调整时改用标题。
 inline WindowQuery windowQueryFor(const KWin::EffectWindow *window)
 {
     WindowQuery query;

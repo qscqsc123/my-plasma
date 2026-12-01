@@ -25,18 +25,23 @@ namespace
 // Where the plugin's own file lives. A machine-written file belongs beside the
 // rest of the session's data rather than in ~/.config, which holds what the user
 // wrote.
+// 插件自有文件的位置。自动生成的文件与其他会话数据放在一起，~/.config 用于保存用户编写的配置。
 constexpr auto RulesFileName = "/kos/window-buttons-rules.json";
 
 // Refuse to read a file this size: it is not one of ours, and parsing it on the
 // compositor's thread is not worth doing.
+// 拒绝读取达到此大小的文件，它不像是插件生成的文件，不值得在合成器线程上解析。
 constexpr qint64 MaxFileSize = 1024 * 1024;
 // Bound the file. A list that only ever grows is eventually a parse of thousands
 // of rules for every window that is looked at. Keep the most specific rules,
 // with the newest adjustment first among equally specific rules.
+// 限制文件大小。规则列表若只增不减，检查每个窗口时最终可能要解析成千上万条规则。
+// 保留最具体的规则，具体程度相同时优先保留最新调整。
 constexpr int MaxRules = 200;
 
 // KWin's window types, by the name a rule may use for them. The numbers are
 // KWin::WindowType from `kwin/effect/globals.h`.
+// 规则可使用的 KWin 窗口类型名称，数值对应 `kwin/effect/globals.h` 中的 KWin::WindowType。
 struct TypeName {
     const char *name;
     int value;
@@ -86,6 +91,7 @@ PanelGeometry geometryFromJson(const QJsonObject &object)
     if (object.contains("position")) {
         // "right" is the layout every desktop these applications follow uses, so
         // anything else falls back to it.
+        // 这些应用遵循的桌面布局都使用 "right"，其他值一律回退到它。
         geometry.position =
             object["position"].toString() == QLatin1String("left")
             ? ButtonPosition::Left
@@ -117,6 +123,7 @@ PanelGeometry geometryFromJson(const QJsonObject &object)
         coverage.value("right").toDouble(), coverage.value("bottom").toDouble());
     // Through the same clamp the gesture goes through, because this file is
     // editable text and a typo in it must not produce an absurd panel.
+    // 使用与手势调整相同的限幅，避免可编辑文本中的笔误产生超出合理范围的面板。
     return clamped(geometry);
 }
 
@@ -200,6 +207,7 @@ bool WindowMatcher::matches(const WindowQuery &query) const
 {
     // A matcher with nothing in it is not a rule that applies to everything: it
     // is a mistake, and matching nothing is the safe reading of it.
+    // 没有任何匹配条件是配置错误，安全的处理是让它不匹配任何窗口。
     if (isEmpty()) {
         return false;
     }
@@ -228,6 +236,7 @@ bool WindowMatcher::matches(const WindowQuery &query) const
 
     // Against an empty role (every Wayland window) this can only match a rule
     // that set no role at all, which is checked above.
+    // 窗口角色为空时（所有 Wayland 窗口均如此），只能匹配未设置角色条件的规则，上面已检查过这一点。
     if (!role.isEmpty() && query.role != role) {
         return false;
     }
@@ -260,6 +269,7 @@ QString WindowMatcher::canonicalKey() const
 {
     // Encode each field separately: captions and regexes may contain the
     // separators a hand-joined key would otherwise treat as extra fields.
+    // 各字段分别编码，避免标题和正则表达式中的分隔符在手工拼接键时被误读为额外字段。
     const QJsonArray fields{className, title, titleRegex, role, hasType,
                             hasType ? type : 0};
     return QString::fromUtf8(QJsonDocument(fields).toJson(QJsonDocument::Compact));
@@ -302,6 +312,7 @@ WindowMatcher WindowMatcher::fromJson(const QJsonObject &object, bool *ok)
 
     // Reject invalid expressions while the rule can still be identified, and
     // retain the compiled form for repeated matches during painting.
+    // 趁还能定位到相应规则时拒绝无效表达式，并保留编译结果供绘制时反复匹配。
     const QString regex = object["titleRegex"].toString();
     if (!regex.isEmpty()) {
         const QRegularExpression expression(regex);
@@ -469,6 +480,7 @@ WindowMatcher windowScopedMatcher(const WindowQuery &query,
     const QStringList &delimiters = titleDelimiters();
 
     // Strategy 1: strip the longest delimited tail shared with an open sibling.
+    // 策略 1：去掉与某个已打开的同类窗口共有的、以分隔符为界的最长后缀。
     for (const QString &sep : delimiters) {
         if (!query.caption.contains(sep)) {
             continue;
@@ -518,6 +530,7 @@ WindowMatcher windowScopedMatcher(const WindowQuery &query,
 
     // Strategy 2: when the trailing segment names the app from windowClass,
     // generalize to the leading window-kind segment.
+    // 策略 2：末段若是 windowClass 中的应用名，则将匹配条件泛化为开头表示窗口类别的片段。
     const QStringList tokens = classTokens(query.windowClass);
     if (!tokens.isEmpty()) {
         for (const QString &sep : delimiters) {
@@ -737,6 +750,7 @@ void WindowRuleStore::load()
 
     // The rules were written most recently first, and the order within the same
     // specificity is what decides between two rules that both match.
+    // 规则按写入时间从新到旧保存。两条规则都匹配且具体程度相同时，由这个顺序决定优先级。
     std::stable_sort(m_rules.begin(), m_rules.end(),
                      [](const GeometryRule &a, const GeometryRule &b) {
                          return moreSpecific(a.matcher, b.matcher);
@@ -750,6 +764,7 @@ void WindowRuleStore::load()
 
     // What the file says now, so that storing an identical geometry later does
     // not rewrite it.
+    // 记录文件当前内容，之后保存相同的几何时便无需重写。
     m_lastWritten = bytes;
 }
 
@@ -803,6 +818,9 @@ bool WindowRuleStore::replace(const WindowMatcher &previous,
     // what keeps an image viewer's own cover from taking the main window's
     // rule away. Every other direction replaces, so promoting a caption rule
     // to class+type still leaves nothing stale behind.
+    // 从应用范围缩小到单个标题时，只补充更具体的规则。同类窗口继续使用窗口类规则，
+    // 标题规则排序靠前，仅对此窗口优先生效，避免图像查看器的独立遮罩夺走主窗口的规则。
+    // 其他方向采用替换，因此将标题规则提升为窗口类加类型的规则时也不会留下旧规则。
     const bool refineOnly = !prevKey.isEmpty() && previous.title.isEmpty()
         && previous.titleRegex.isEmpty() && previous.role.isEmpty()
         && (!matcher.title.isEmpty() || !matcher.titleRegex.isEmpty()
@@ -816,9 +834,11 @@ bool WindowRuleStore::replace(const WindowMatcher &previous,
     }
     // In front: the adjustment that was just made is the one that should win a
     // tie with an older rule of the same specificity.
+    // 插到最前面，让刚做的调整优先于具体程度相同的旧规则。
     m_rules.prepend(GeometryRule{matcher, clamped(geometry), overlayMode});
     // Keep the same precedence before and after a reload: prepending a broad
     // adjustment must not hide an existing more specific rule.
+    // 重载前后使用相同的优先级，前插一条范围较宽的调整也不能盖过已有的更具体规则。
     std::stable_sort(m_rules.begin(), m_rules.end(),
                      [](const GeometryRule &a, const GeometryRule &b) {
                          return moreSpecific(a.matcher, b.matcher);
@@ -868,6 +888,7 @@ bool WindowRuleStore::write()
 
     // Indented, and QJsonObject keeps its keys sorted, so the same rules always
     // produce the same bytes and the comparison below means something.
+    // 使用缩进格式，且 QJsonObject 的键始终有序，因此相同规则会产生相同字节，可直接进行下方的比较。
     const QByteArray bytes = QJsonDocument(root).toJson(QJsonDocument::Indented);
     if (bytes == m_lastWritten) {
         return true;
@@ -888,6 +909,8 @@ bool WindowRuleStore::write()
     // Written through a temporary file: the compositor can be killed at any
     // point, and a half-written rules file would be read back as a syntax error
     // and silently drop every adjustment in it.
+    // 通过临时文件写入。合成器随时可能被终止，写到一半的规则文件再读入时会触发语法错误，
+    // 导致其中所有调整被悄悄丢弃。
     QSaveFile file(m_path);
     if (!file.open(QIODevice::WriteOnly)) {
         qWarning() << "KOS: could not write" << m_path << file.errorString();

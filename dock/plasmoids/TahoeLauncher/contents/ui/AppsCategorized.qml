@@ -27,17 +27,19 @@ AppListView {
 
 			/* 
 			* Provides appearance of spacing in the bottom of each category grid 
+					 * 在各分类网格底部形成留白。
 			*/
 			Item {
 				Layout.fillWidth: true
 				Layout.fillHeight: true
-				visible: index > 0  // not showing on the first item
+							 visible: index > 0  // not showing on the first item — 首项不显示
 			}
 			Rectangle {
                 id: separator
 				width: parent.width
 				height: 1.5
                 // not showing on the first item to avoid duplicating with searchbar separator
+				// 首项不显示，以免和搜索栏分隔线重复。
 				color: index > 0 ? main.contrastBgColor : "transparent"
 			}
 			RowLayout {
@@ -74,6 +76,7 @@ AppListView {
 			/* 
 			* Provides appearance of spacing between category header
 			* and the start of each category grid 
+					 * 在分类标题与各分类网格的起始位置之间留出间距。
 			*/
 
 			Item {
@@ -86,7 +89,7 @@ AppListView {
 		GridView {
 			id: grid
 
-			leftMargin: fs.innerPadding / 2 // Centers the grid
+					 leftMargin: fs.innerPadding / 2 // Centers the grid — 将网格居中
 			
 			property var rows: {
 				if(grid.model.count%root.columns == 0 )  {

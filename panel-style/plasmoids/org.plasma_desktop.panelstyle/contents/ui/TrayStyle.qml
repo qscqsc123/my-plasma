@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 
 // 定位原生托盘的可见图标，应用尺寸、底框及可选的收纳组件。
+// Locate visible native tray icons and apply sizing, backgrounds, and the optional collection component.
 import QtQuick
 import QtQml.Models
 import org.kde.kirigami as Kirigami
