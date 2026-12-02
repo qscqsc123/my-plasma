@@ -221,6 +221,7 @@ ButtonConfig::RuleSet ButtonConfig::readRules(const QString &path)
 
     const QJsonObject root = document.object();
     result.independentButtonBackground = root.value("independentButtonBackground").toBool(false);
+    result.accessibilityCorrection = root.value("accessibilityCorrection").toBool(true);
 
     if (root.contains("default")) {
         result.defaults.fields = applyFields(result.defaults.config, root["default"].toObject());
@@ -270,7 +271,7 @@ ButtonConfig::RuleSet ButtonConfig::readRules(const QString &path)
     return result;
 }
 
-void ButtonConfig::applyRules(AppConfig &config, const RuleSet &rules, const WindowQuery &query)
+bool ButtonConfig::applyRules(AppConfig &config, const RuleSet &rules, const WindowQuery &query)
 {
     mergeInto(config, rules.defaults.config, rules.defaults.fields);
     auto app = rules.apps.constFind(query.windowClass);
@@ -289,9 +290,10 @@ void ButtonConfig::applyRules(AppConfig &config, const RuleSet &rules, const Win
     for (const AppRule &rule : rules.rules) {
         if (rule.matcher.matches(query)) {
             mergeInto(config, rule.config, rule.fields);
-            break;
+            return true;
         }
     }
+    return app != rules.apps.cend();
 }
 
 AppConfig ButtonConfig::getAppConfig(const WindowQuery &query,
@@ -299,8 +301,11 @@ AppConfig ButtonConfig::getAppConfig(const WindowQuery &query,
 {
     static const RuleSet builtInRules = readRules(QStringLiteral(":/kos/window-buttons.json"));
     AppConfig config;
-    applyRules(config, builtInRules, query);
-    applyRules(config, m_userRules, query);
+    const bool builtInMatch = applyRules(config, builtInRules, query);
+    const bool userMatch = applyRules(config, m_userRules, query);
+    constexpr AppFieldMask geometryFields = AppFieldPosition | AppFieldOffsetX | AppFieldOffsetY
+        | AppFieldButtonSize | AppFieldButtonSpacing | AppFieldPanelPadding | AppFieldPanelPaddingX
+        | AppFieldInterceptMargin | AppFieldTintSampleY;
 
     // 4. The first matching machine rule. The geometry is replaced whole rather
     // than merged: a machine rule is only ever written by a drag, and a drag
@@ -314,7 +319,8 @@ AppConfig ButtonConfig::getAppConfig(const WindowQuery &query,
     // 从而破坏调整结果。`background`、`interceptMargin` 等设置继续采用用户配置，
     // 窗口显式指定的 `overlayMode`（`transparent` 或 `hidden`）在此基础上生效。
     GeometryRule rule;
-    if (m_store.foundRule(query, &rule)) {
+    const bool stored = m_store.foundRule(query, &rule);
+    if (stored) {
         if (pinnedRule && matcherScope(rule.matcher) == MatchScope::App) {
             rule = *pinnedRule;
         }
@@ -337,6 +343,9 @@ AppConfig ButtonConfig::getAppConfig(const WindowQuery &query,
     // 重新启用按钮尺寸调整或覆盖标准尺寸。
     config.nativeAppControls = hasFormaControls(query.windowClass);
     config.geometry.independentBackground = m_userRules.independentButtonBackground;
+    config.allowAccessibilityCorrection = m_userRules.accessibilityCorrection && !builtInMatch && !userMatch
+        && !stored && !pinnedRule && !(m_userRules.defaults.fields & geometryFields)
+        && !config.geometry.independentBackground;
     config.kosDecorationSelected = m_kosDecorationSelected;
     config.drawOnDecoratedWindows =
         config.decoratedWindows == DecoratedWindows::Always ? true

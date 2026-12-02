@@ -1,5 +1,6 @@
 #include "bridge.h"
 #include "windowbuttons/cooperativecontrols.h"
+#include "windowbuttons/accessibilityquery.h"
 #include <wayland_server.h>
 #include <wayland/surface.h>
 #ifdef KOS_KWIN_PAINT_RESULT_API
@@ -17,6 +18,7 @@
 #include <effect/effectwindow.h>
 #include <core/rendertarget.h>
 #include <core/renderviewport.h>
+#include <core/output.h>
 #include <scene/windowitem.h>
 #include <input.h>
 #include <window.h>
@@ -191,6 +193,7 @@ BridgeEffect::BridgeEffect()
     connect(m_cooperative.get(), &CooperativeControls::changed, this, [this](KWin::SurfaceInterface *surface) {
         for (auto *window : KWin::effects->stackingOrder()) {
             if (!window->window() || (surface && window->window()->surface() != surface)) continue;
+            forgetLayoutProbe(window);
             m_input->forgetWindow(window);
             m_renderer->forget(window); // Drops pending tint timers/readbacks on handoff. 交接时丢弃待处理的取色定时器和回读。
             m_continuousClip->invalidate(window);
@@ -198,6 +201,12 @@ BridgeEffect::BridgeEffect()
         }
     });
 
+    // Probe only the active window after its layout settles; paint never makes a D-Bus call.
+    // 仅在活动窗口布局稳定后查询，绘制流程从不调用 D-Bus。
+    m_layoutTimer = new QTimer(this);
+    m_layoutTimer->setSingleShot(true);
+    m_layoutTimer->setInterval(220);
+    connect(m_layoutTimer, &QTimer::timeout, this, &BridgeEffect::probeActiveLayout);
     const auto watchWindowState = [this](KWin::EffectWindow *window) {
         if (m_input) {
             m_input->trackWindow(window);
@@ -210,6 +219,8 @@ BridgeEffect::BridgeEffect()
                     [this, guarded] {
                         if (guarded && m_input) {
                             m_input->captionChanged(guarded);
+                            forgetLayoutProbe(guarded);
+                            requestLayoutProbe(guarded);
                         }
                         // Captions change at frame rate in a terminal, and
                         // resolving a configuration walks the rule lists. Only
@@ -222,7 +233,25 @@ BridgeEffect::BridgeEffect()
                             m_renderer->captionChanged(guarded, m_input->configForWindow(guarded));
                         }
                     });
+            connect(native, &KWin::Window::outputChanged, this, [this, guarded] {
+                if (!guarded) return;
+                forgetLayoutProbe(guarded);
+                requestLayoutProbe(guarded);
+            });
         }
+        connect(window, &KWin::EffectWindow::windowFrameGeometryChanged, this,
+            [this](KWin::EffectWindow *changed, const auto &old) {
+                if (old.size() == changed->frameGeometry().size()) return;
+                forgetLayoutProbe(changed);
+                requestLayoutProbe(changed);
+            });
+        connect(window, &KWin::EffectWindow::windowMaximizedStateChanged, this,
+            [this](KWin::EffectWindow *changed) {
+                forgetLayoutProbe(changed);
+                requestLayoutProbe(changed);
+            });
+        connect(window, &KWin::EffectWindow::windowFinishUserMovedResized,
+            this, &BridgeEffect::requestLayoutProbe);
         if (window->windowItem()) {
             const QPointer<KWin::EffectWindow> guarded(window);
             connect(window->windowItem(), &KWin::Item::visibleChanged, this,
@@ -248,6 +277,8 @@ BridgeEffect::BridgeEffect()
         connect(window, &KWin::EffectWindow::windowFullScreenChanged,
                 this, [this](KWin::EffectWindow *changed) {
                     m_input->fullscreenChanged(changed);
+                    forgetLayoutProbe(changed);
+                    requestLayoutProbe(changed);
                 });
     };
     connect(KWin::effects, &KWin::EffectsHandler::windowAdded,
@@ -258,6 +289,7 @@ BridgeEffect::BridgeEffect()
 
     connect(KWin::effects, &KWin::EffectsHandler::windowDeleted, this,
             [this](KWin::EffectWindow *window) {
+                forgetLayoutProbe(window);
                 // The session first: it is the only one that could still be
                 // holding the pointer, and it drops it without calling back
                 // into the renderer, which is about to forget the window
@@ -291,6 +323,7 @@ BridgeEffect::BridgeEffect()
     // 窗口外观同样依赖焦点，阴影层级和轮廓线不透明度会随焦点以动画方式变化，因此也在这里更新两个窗口的动画目标并标记重绘。
     connect(KWin::effects, &KWin::EffectsHandler::windowActivated, this,
             [this](KWin::EffectWindow *window) {
+            requestLayoutProbe(window);
                 if (m_appearance) {
                     m_appearance->focusChanged(window);
                 }
@@ -332,10 +365,13 @@ BridgeEffect::BridgeEffect()
             this, &BridgeEffect::preserveDesktopStack, Qt::QueuedConnection);
     updateNativeThumbnails();
     preserveDesktopStack();
+    requestLayoutProbe(KWin::effects->activeWindow());
 }
 
 BridgeEffect::~BridgeEffect()
 {
+    m_layoutTimer->stop();
+    delete m_layoutQuery.data();
     if (m_cooperative) disconnect(m_cooperative.get(), nullptr, this, nullptr);
     m_cooperative.reset();
     if (KWin::effects->property(SharedWindowSourceProperty).value<QObject *>() == this)
@@ -359,6 +395,10 @@ void BridgeEffect::reconfigure(ReconfigureFlags flags)
     if (m_config) {
         m_config->load();
     }
+    delete m_layoutQuery.data();
+    m_queryWindow = nullptr;
+    m_layoutProbes.clear();
+    requestLayoutProbe(KWin::effects->activeWindow());
     if (m_cooperative) m_cooperative->refresh();
     // The configuration feeds the title-bar scan (position, padding, tint
     // override), so every cached measurement is stale now.
@@ -393,6 +433,8 @@ QString BridgeEffect::debug(const QString &parameter) const
                                    : m_config->getAppConfig(windowQueryFor(window));
         const bool declared = m_cooperative && m_cooperative->configureWindow(window, config);
         auto entry = m_renderer->controlDiagnostics(window);
+        entry.insert("accessibilityEligible", !declared && mayCorrectLayout(window, config));
+        entry.insert("accessibilityQueried", m_layoutProbes.contains(window));
         entry.insert("declared", declared);
         entry.insert("nativeControls", config.usesClientControls(window->hasDecoration())
             || (!window->hasDecoration() && !config.cooperativeControls && m_gtkNativeWindows.contains(window)));
@@ -695,6 +737,90 @@ void BridgeEffect::refreshGtkNativeControls(KWin::EffectWindow *window)
 #endif
 }
 
+bool BridgeEffect::mayCorrectLayout(KWin::EffectWindow *window, const AppConfig &config) const
+{
+    return config.allowAccessibilityCorrection && config.showButtons && !config.cooperativeControls
+        && (config.kosDecorationSelected || config.decoratedWindows == DecoratedWindows::Always)
+        && config.overlayMode == OverlayMode::Cover && appearanceEligible(window) && window->window()
+        && !window->hasDecoration() && !window->isFullScreen() && !window->isMinimized()
+        && !window->isDeleted() && !config.usesClientControls(false) && !m_gtkNativeWindows.contains(window);
+}
+
+void BridgeEffect::requestLayoutProbe(KWin::EffectWindow *window)
+{
+    if (m_layoutTimer && window && window == KWin::effects->activeWindow()) m_layoutTimer->start();
+}
+
+void BridgeEffect::forgetLayoutProbe(KWin::EffectWindow *window)
+{
+    if (m_queryWindow == window && m_layoutQuery) {
+        delete m_layoutQuery.data();
+        m_queryWindow = nullptr;
+    }
+    if (m_layoutProbes.take(window).result && !window->isDeleted()) {
+        m_renderer->clearHits(window);
+        m_continuousClip->invalidate(window);
+        window->addRepaintFull();
+    }
+}
+
+void BridgeEffect::probeActiveLayout()
+{
+    auto *window = KWin::effects->activeWindow();
+    if (!window || !window->window() || !window->screen() || window->pid() <= 0
+        || window->isUserMove() || window->isUserResize() || m_renderer->adjusting(window)) return;
+    if (m_layoutQuery) {
+        // One in-flight query across the compositor. | 整个合成器同一时间最多进行一次查询。
+        if (m_queryWindow != window) m_layoutTimer->start();
+        return;
+    }
+    const auto caption = window->caption();
+    if (caption.isEmpty() || caption.size() > 512) return;
+    auto config = m_input->configForWindow(window);
+    if (m_cooperative->configureWindow(window, config) || !mayCorrectLayout(window, config)) return;
+    const QSizeF size = window->frameGeometry().size();
+    const qreal scale = window->screen()->scale();
+    const int mode = window->window()->maximizeMode();
+    const auto previous = m_layoutProbes.constFind(window);
+    if (previous != m_layoutProbes.cend() && previous->size == size && previous->scale == scale
+        && previous->caption == caption && previous->maximizeMode == mode) return;
+
+    m_layoutProbes.insert(window, {size, scale, caption, mode, {}});
+    m_queryWindow = window;
+    if (!m_accessibilityReader) m_accessibilityReader = std::make_unique<AccessibilityReader>(this);
+    m_layoutQuery = m_accessibilityReader->query(window->pid(), caption,
+        [this, guard = QPointer<KWin::EffectWindow>(window), size, scale, caption, mode](auto layout) {
+            m_layoutQuery = nullptr;
+            m_queryWindow = nullptr;
+            if (!layout || !guard || !guard->window() || !guard->screen() || guard->caption() != caption
+                || guard->isUserMove() || guard->isUserResize() || m_renderer->adjusting(guard)
+                || guard->frameGeometry().size() != size || guard->screen()->scale() != scale
+                || guard->window()->maximizeMode() != mode) return;
+            auto config = m_input->configForWindow(guard);
+            if (m_cooperative->configureWindow(guard, config) || !mayCorrectLayout(guard, config)) return;
+            const QRectF client = QRectF(guard->clientGeometry()).translated(-guard->frameGeometry().topLeft());
+            const auto fit = fitAccessibleTitlebar(*layout, config.geometry, client, size, scale);
+            auto found = m_layoutProbes.find(guard);
+            if (!fit || found == m_layoutProbes.end()) return;
+            found->result = std::make_shared<PanelGeometry>(*fit);
+            m_renderer->clearHits(guard);
+            m_continuousClip->invalidate(guard);
+            guard->addRepaintFull();
+        });
+}
+
+void BridgeEffect::applyLayoutCorrection(KWin::EffectWindow *window, AppConfig &config) const
+{
+    const auto found = m_layoutProbes.constFind(window);
+    if (found == m_layoutProbes.cend() || !found->result || !mayCorrectLayout(window, config)
+        || !window->screen() || found->size != window->frameGeometry().size()
+        || found->scale != window->screen()->scale() || found->caption != window->caption()
+        || found->maximizeMode != window->window()->maximizeMode()) return;
+    config.geometry = *found->result;
+    config.interceptMargin = 0;
+    config.accessibilityCorrected = true;
+}
+
 void BridgeEffect::paintButtons(const KWin::RenderTarget &renderTarget,
     const KWin::RenderViewport &viewport, KWin::EffectWindow *window, int mask,
     const KWin::Region &deviceRegion, const KWin::WindowPaintData &data, bool sourceCapture)
@@ -748,7 +874,8 @@ void BridgeEffect::paintButtons(const KWin::RenderTarget &renderTarget,
     // 在这里读取匹配规则所需的窗口类别、标题、角色和类型，使配置模块只负责查表，无需了解特效窗口。
     AppConfig config = m_input ? m_input->configForWindow(window)
                                : m_config->getAppConfig(windowQueryFor(window));
-    if (m_cooperative) m_cooperative->configureWindow(window, config);
+    const bool declared = m_cooperative && m_cooperative->configureWindow(window, config);
+    if (!declared) applyLayoutCorrection(window, config);
     if (config.usesClientControls(window->hasDecoration())
         || (!window->hasDecoration() && !config.cooperativeControls && m_gtkNativeWindows.contains(window))) {
         // A previous overlay rule may still have live input/tint state. Give

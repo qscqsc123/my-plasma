@@ -4,6 +4,11 @@
 #include "windowappearance/sharedwindowsource.h"
 #include <memory>
 #include <QSet>
+#include <QHash>
+#include <QPointer>
+#include <QSizeF>
+
+class QTimer;
 
 namespace KWin
 {
@@ -16,6 +21,9 @@ namespace KOS
 class ButtonRenderer;
 class ButtonConfig;
 class ButtonInput;
+class AccessibilityReader;
+struct AppConfig;
+struct PanelGeometry;
 class CooperativeControls;
 class WindowAppearanceManager;
 namespace WindowAppearance { class ContinuousClip; }
@@ -82,6 +90,23 @@ private:
     void refreshGtkNativeControls(KWin::EffectWindow *);
     QSet<KWin::EffectWindow *> m_gtkNativeWindows;
     uint32_t m_gtkNativeAtom = 0;
+    bool mayCorrectLayout(KWin::EffectWindow *, const AppConfig &) const;
+    void requestLayoutProbe(KWin::EffectWindow *);
+    void probeActiveLayout();
+    void forgetLayoutProbe(KWin::EffectWindow *);
+    void applyLayoutCorrection(KWin::EffectWindow *, AppConfig &) const;
+    struct LayoutProbe {
+        QSizeF size;
+        qreal scale = 1;
+        QString caption;
+        int maximizeMode = 0;
+        std::shared_ptr<const PanelGeometry> result;
+    };
+    QHash<KWin::EffectWindow *, LayoutProbe> m_layoutProbes;
+    std::unique_ptr<AccessibilityReader> m_accessibilityReader;
+    QPointer<QObject> m_layoutQuery;
+    QPointer<KWin::EffectWindow> m_queryWindow;
+    QTimer *m_layoutTimer = nullptr;
     void paintButtons(const KWin::RenderTarget &, const KWin::RenderViewport &,
                       KWin::EffectWindow *, int mask, const KWin::Region &,
                       const KWin::WindowPaintData &, bool sourceCapture);

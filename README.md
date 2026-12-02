@@ -26,6 +26,8 @@
 
 Dock 和面板样式不需要 `sudo`。两个 KOS 插件可以分别编译、安装，装完不会自动启用。只装 Bridge、继续用 Breeze 等装饰时，要按 [Bridge 的说明](kos-bridge/README.md#只使用-bridge)给指定应用打开覆盖。
 
+如果 Bridge 的三色按钮盖偏了，可以右键点覆盖区域，拖动微调后按 **Enter** 保存。对于能通过 Linux 无障碍接口提供按钮位置的应用，Bridge 也能在后台自动纠偏。 [按钮位置调整说明](kos-bridge/README.md#调整按钮位置)
+
 ## 根目录里的文件
 
 | 文件 | 用途 |
@@ -46,12 +48,19 @@ Dock 和面板样式不需要 `sudo`。两个 KOS 插件可以分别编译、安
 
 Konsave 能搬面板、Dock 图标顺序、托盘设置和用户目录下的小组件。它不会安装应用或系统级 KOS 插件。
 
-1. **旧机**：运行 `konsave -s my-plasma`、`konsave -e my-plasma`，把生成的 `.knsv` 复制过去。微信、QQ、网易云音乐和 VS Code 智能体的默认按钮规则会随 Bridge 安装，不用另外迁移。
+1. **旧机**：运行 `konsave -s my-plasma`、`konsave -e my-plasma`，把生成的 `.knsv` 复制过去。微信、QQ、网易云音乐、FlClash、Magpie 和 VS Code 智能体的规则内置在 Bridge 插件中，不用另行备份。
 2. **新机**：先装需要的应用；用到 KOS 时，在新机重新编译安装对应插件。未随归档导出的小组件也要另装，不用手动添加面板。导入前用 `konsave -s before-import` 和 `konsave -e before-import` 备份新机配置和用户组件。
 3. 运行 `konsave -i /路径/my-plasma.knsv` 导入，再用 `konsave -l` 查看名称。导入会覆盖同名用户资源，请只导入可信归档。
 4. 保持终端打开，运行 `systemctl --user stop plasma-plasmashell.service` 停止 Shell，再运行 `konsave -a my-plasma` 应用布局，最后注销并重新登录。没有这个服务时，按发行版的方法停止 Shell。
 
-Konsave 按自己的配置清单导出。如果要带走自己改过的 KOS 按钮规则或窗口外观，再另拷 `~/.config/kos/`。用 Bridge 拖动过按钮位置的，再另拷 `~/.local/share/kos/window-buttons-rules.json`（如果存在）。
+项目里的 [`kos-bridge/window-buttons.json`](kos-bridge/window-buttons.json) 会编进 `kos_bridge.so`，安装时不会另外复制一份 JSON 到个人目录。要迁移自己改过的按钮规则、窗口外观或拖动保存的位置，可以手动复制 `~/.config/kos/` 和 `~/.local/share/kos/window-buttons-rules.json`（如果存在），也可以在旧机 `~/.config/konsave/conf.yaml` 的现有 `save:` 段内加入以下两个小节：
+
+```yaml
+    kos_config: {location: "$CONFIG_DIR", entries: [kos]}
+    kos_button_positions: {location: "$SHARE_DIR/kos", entries: [window-buttons-rules.json]}
+```
+
+改清单后要**重新保存并导出**，旧快照不会自动补上。新机导入后，如果还没有 `~/.local/share/`，先运行 `mkdir -p ~/.local/share`。接着按上面的步骤应用配置，恢复个人文件。Bridge 插件仍需另装。
 
 显示器不同时，建议保存前从 Konsave 的配置清单去掉 `kwinoutputconfig.json`，在新机重新设定屏幕。用 Konsave 恢复后，不用再运行初始化脚本。
 

@@ -864,7 +864,9 @@ void ButtonInput::startSession(KWin::EffectWindow *window)
             foundRule = *it->pinnedRule;
         }
     }
-    if (!m_session->begin(window, query, config.geometry, foundRule)) {
+    const auto startGeometry = config.allowAccessibilityCorrection
+        ? m_renderer->correctedGeometry(window).value_or(config.geometry) : config.geometry;
+    if (!m_session->begin(window, query, startGeometry, foundRule)) {
         qWarning() << "KOS: not adjusting the panel on this window: it has no"
                    << "window class to write a rule against, or no area to put a"
                    << "panel in";

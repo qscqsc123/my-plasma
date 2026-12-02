@@ -963,33 +963,65 @@ void testBuiltInDefaults()
     removeRulesFile();
     const auto wechat = query(QStringLiteral("wechat wechat"));
     const auto agents = query(QStringLiteral("code com.microsoft.VSCode"), QStringLiteral("智能体"));
+    const auto plain = query(QStringLiteral("unruled-app"));
+    const auto clash = query(QStringLiteral("FlClash com.follow.clash"));
+    const auto magpie = query(QStringLiteral("magpie magpie"));
     ButtonConfig config;
+    CHECK(config.getAppConfig(plain).allowAccessibilityCorrection);
+    CHECK(!config.getAppConfig(wechat).allowAccessibilityCorrection);
+    CHECK(!config.getAppConfig(agents).allowAccessibilityCorrection);
     CHECK(near(config.getAppConfig(wechat).geometry.panelPaddingX, 24));
     CHECK(config.getAppConfig(wechat).fallbackBackground == QColor("#dfdfdf"));
     CHECK(near(config.getAppConfig(query(QStringLiteral("qq QQ"))).geometry.panelPaddingX, 18));
     CHECK(near(config.getAppConfig(query(QStringLiteral("electron open-orpheus"))).geometry.offset.y, 24));
+    // Moving class-only defaults to rules must not add a window type filter.
+    // 仅按类名匹配的内置配置移到 rules 后，不应新增窗口类型限制。
+    CHECK(near(config.getAppConfig(query(wechat.windowClass, {}, 5)).geometry.panelPaddingX, 24));
+    CHECK(near(config.getAppConfig(query(QStringLiteral("qq QQ"), {}, 5)).geometry.panelPaddingX, 18));
+    CHECK(near(config.getAppConfig(query(QStringLiteral("electron open-orpheus"), {}, 5)).geometry.offset.y, 24));
     CHECK(near(config.getAppConfig(agents).geometry.offset.y, 15));
     CHECK(near(config.getAppConfig(query(agents.windowClass, QStringLiteral("Untitled - Visual Studio Code")))
                    .geometry.offset.y, 6));
+    const auto clashRule = config.getAppConfig(clash);
+    const auto magpieRule = config.getAppConfig(magpie);
+    CHECK(!clashRule.allowAccessibilityCorrection && !magpieRule.allowAccessibilityCorrection);
+    CHECK(panelRect(clashRule.geometry, QSizeF(1000, 600)) == QRectF(871, 4, 119, 24));
+    CHECK(panelRect(magpieRule.geometry, QSizeF(1000, 600)) == QRectF(896, 12, 94, 26));
+    CHECK(clashRule.interceptMargin == 0 && magpieRule.interceptMargin == 0);
+    CHECK(clashRule.fallbackBackground == QColor("#e4e2e4"));
+    CHECK(magpieRule.fallbackBackground == QColor("#f4f4f6"));
+    CHECK(config.getAppConfig(query(clash.windowClass, {}, 5)).allowAccessibilityCorrection);
+    CHECK(config.getAppConfig(query(magpie.windowClass, {}, 5)).allowAccessibilityCorrection);
     CHECK(!QFile::exists(userPath));
 
     writeUserConfig(R"({
         "default": { "position": "left" },
-        "apps": { "wechat": { "panelPaddingX": 30 } },
+        "apps": { "wechat": { "panelPaddingX": 30 }, "com.follow.clash": { "offset": { "y": 8 } } },
         "rules": [ { "match": { "class": "com.microsoft.VSCode", "title": "智能体" }, "offset": { "y": 19 } } ]
     })");
     config.load();
+    CHECK(!config.getAppConfig(plain).allowAccessibilityCorrection);
     CHECK(config.getAppConfig(wechat).geometry.position == ButtonPosition::Left);
     CHECK(near(config.getAppConfig(wechat).geometry.panelPaddingX, 30));
     CHECK(near(config.getAppConfig(wechat).tintSampleY, 13));
     CHECK(near(config.getAppConfig(agents).geometry.offset.x, 5));
     CHECK(near(config.getAppConfig(agents).geometry.offset.y, 19));
+    CHECK(near(config.getAppConfig(clash).geometry.offset.y, 8));
 
     PanelGeometry dragged = config.getAppConfig(wechat).geometry;
     dragged.panelPaddingX = 32;
     CHECK(config.storeGeometry(classMatcher(QStringLiteral("wechat")), dragged));
     CHECK(near(config.getAppConfig(wechat).geometry.panelPaddingX, 32));
     CHECK(config.getAppConfig(wechat).fallbackBackground == QColor("#dfdfdf"));
+
+    writeUserConfig(R"({"accessibilityCorrection": false})");
+    config.load();
+    CHECK(!config.getAppConfig(plain).allowAccessibilityCorrection);
+    CHECK(config.getAppConfig(plain).showButtons);
+    writeUserConfig("{}");
+    CHECK(config.storeGeometry(classMatcher(plain.windowClass), dragged));
+    config.load();
+    CHECK(!config.getAppConfig(plain).allowAccessibilityCorrection);
 
     writeUserConfig("invalid JSON");
     removeRulesFile();

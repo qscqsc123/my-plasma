@@ -76,6 +76,9 @@ enum AppField : AppFieldMask {
 
 struct AppConfig {
     bool showButtons = true;
+    // Only the unmodified default layout is eligible. | 只有未被规则修改的默认布局才可纠偏。
+    bool allowAccessibilityCorrection = false;
+    bool accessibilityCorrected = false;
     // Explicitly qualified GTK CSD windows only. SSD still needs our panel.
     // 仅适用于明确符合条件、使用客户端装饰的 GTK 窗口。服务端装饰仍需绘制本面板。
     bool nativeGtkControls = false;
@@ -197,10 +200,11 @@ private:
         QHash<QString, AppEntry> apps;
         QVector<AppRule> rules;
         bool independentButtonBackground = false;
+        bool accessibilityCorrection = true;
     };
 
     static RuleSet readRules(const QString &path);
-    static void applyRules(AppConfig &config, const RuleSet &rules, const WindowQuery &query);
+    static bool applyRules(AppConfig &config, const RuleSet &rules, const WindowQuery &query);
     static void mergeInto(AppConfig &base, const AppConfig &overlay,
                           AppFieldMask fields);
     bool readKosDecorationSelected() const;

@@ -472,13 +472,8 @@ void ButtonRenderer::paint(const KWin::RenderTarget &renderTarget,
     // 统一依据 `geometry`，无需分别判断使用的是草稿还是正式设置。
     const PanelGeometry geometry = config.cooperativeControls ? config.geometry : effectiveGeometry(window, config);
 
-    // The panel goes where the configuration says, not where the application's
-    // own controls happen to be: those can be told apart from a logo, a
-    // toolbar or a half-painted frame only by guesswork, and a panel that
-    // lands in the wrong place is worse than one that is a few pixels off the
-    // controls it covers.
-    // 中文：面板按配置定位。应用自带控件与标志、工具栏或只画了一半的边框只能靠猜测区分，
-    // 猜错位置比与被遮盖的控件相差几像素更糟。
+    // The panel uses the resolved rule or verified accessibility geometry, never pixel guesses.
+    // 面板使用解析后的规则或已校验的无障碍几何，不靠像素猜测定位。
     const QPointF windowTopLeft = window->frameGeometry().topLeft();
     const QRectF local = config.cooperativeControls ? config.cooperativeRect
         : geometry.independentBackground ? panelRectUnclipped(geometry, window->frameGeometry().size())
@@ -587,7 +582,7 @@ void ButtonRenderer::paint(const KWin::RenderTarget &renderTarget,
     const OverlayMode overlayMode = adjustingNow
         ? m_adjustOptions.value(window).mode
         : config.overlayMode;
-    if (!adjustingNow && overlayMode == OverlayMode::Cover
+    if (!adjustingNow && !config.accessibilityCorrected && overlayMode == OverlayMode::Cover
         && !geometry.independentBackground && confirmedBottom > 0
         && drawnLocal.top() < confirmedBottom && drawnLocal.bottom() > confirmedBottom
         && confirmedBottom >= drawnLocal.top() + effectiveButtonSize(geometry) + 2.0) {
@@ -613,6 +608,7 @@ void ButtonRenderer::paint(const KWin::RenderTarget &renderTarget,
     const QPointF panelOrigin = windowTopLeft + drawnLocal.topLeft();
     HitRects hit;
     hit.cooperative = config.cooperativeControls;
+    if (config.accessibilityCorrected && !adjustingNow) hit.correction = geometry;
     hit.overlayMode = overlayMode;
     hit.windowOrigin = windowTopLeft;
     hit.panelRect = QRectF(panelOrigin, drawnPanelSize);
@@ -1187,6 +1183,12 @@ QRectF ButtonRenderer::currentRect(KWin::EffectWindow *window) const
 PanelGeometry ButtonRenderer::pendingGeometry(KWin::EffectWindow *window) const
 {
     return m_pending.value(window);
+}
+
+std::optional<PanelGeometry> ButtonRenderer::correctedGeometry(KWin::EffectWindow *window) const
+{
+    const auto hit = m_hits.constFind(window);
+    return hit == m_hits.cend() ? std::nullopt : hit->correction;
 }
 
 bool ButtonRenderer::hasPendingGeometry(KWin::EffectWindow *window) const
@@ -2093,6 +2095,7 @@ QJsonObject ButtonRenderer::controlDiagnostics(KWin::EffectWindow *window) const
     };
     result.insert("painted", true);
     result.insert("cooperative", it->cooperative);
+    result.insert("accessibilityCorrected", it->correction.has_value());
     result.insert("background", !it->cooperative);
     result.insert("localRect", rectJson(it->panelRect.translated(-window->frameGeometry().topLeft())));
     QJsonArray buttons;

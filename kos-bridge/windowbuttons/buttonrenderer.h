@@ -182,6 +182,7 @@ public:
     void clearPendingGeometry(KWin::EffectWindow *, const PanelGeometry &base);
     bool hasPendingGeometry(KWin::EffectWindow *) const;
     PanelGeometry pendingGeometry(KWin::EffectWindow *) const;
+    std::optional<PanelGeometry> correctedGeometry(KWin::EffectWindow *) const;
 
     // Whether the window is the one being adjusted, which draws the panel with
     // the adjust ring and suppresses the hover ring.
@@ -377,6 +378,7 @@ private:
 
     struct HitRects {
         bool cooperative = false;
+        std::optional<PanelGeometry> correction;
         // A transparent overlay draws no plate, so gaps between the lights
         // stay the application's drag area -- except while that window is
         // being adjusted, when the whole draft panel has to remain grabbable.

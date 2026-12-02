@@ -1,20 +1,45 @@
 {
-    "apps": {
-        "wechat": {
+    "rules": [
+        {
+            "match": { "class": "wechat" },
             "panelPaddingX": 24,
             "tintSampleY": 13,
             "fallbackBackground": "#dfdfdf"
         },
-        "QQ": { "panelPaddingX": 18 },
-        "open-orpheus": {
+        {
+            "match": { "class": "QQ" },
+            "panelPaddingX": 18
+        },
+        {
+            "match": { "class": "open-orpheus" },
             "offset": { "x": 36, "y": 24 },
             "panelPadding": 5,
             "panelPaddingX": 11,
             "tintSampleY": 32,
             "fallbackBackground": "#f7f9fc"
-        }
-    },
-    "rules": [
+        },
+        {
+            "match": { "class": "com.follow.clash", "type": "normal" },
+            "position": "right",
+            "offset": { "x": 10, "y": 4 },
+            "buttonSpacing": 32,
+            "panelPadding": 5,
+            "panelPaddingX": 6.5,
+            "interceptMargin": 0,
+            "tintSampleY": 16,
+            "fallbackBackground": "#e4e2e4"
+        },
+        {
+            "match": { "class": "magpie", "type": "normal" },
+            "position": "right",
+            "offset": { "x": 10, "y": 12 },
+            "buttonSpacing": 20,
+            "panelPadding": 6,
+            "panelPaddingX": 6,
+            "interceptMargin": 0,
+            "tintSampleY": 24,
+            "fallbackBackground": "#f4f4f6"
+        },
         {
             "match": { "class": "com.microsoft.VSCode", "titleRegex": "^(智能体|Agents|Agent Sessions)$", "type": "normal" },
             "offset": { "x": 5, "y": 15 },

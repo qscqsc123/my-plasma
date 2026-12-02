@@ -35,6 +35,8 @@ ecm_add_wayland_server_protocol(controls_protocol
 add_library(kos_bridge MODULE
     ${controls_protocol}
     windowbuttons/cooperativecontrols.cpp
+    windowbuttons/accessibilitylayout.cpp
+    windowbuttons/accessibilityquery.cpp
     bridge.cpp
     main.cpp
     windowbuttons/adjustbar.cpp
@@ -165,6 +167,14 @@ if(KOS_BRIDGE_BUILD_TESTS)
     target_link_libraries(rules_test PRIVATE Qt6::Core Qt6::Gui KF6::ConfigCore)
     qt_add_resources(rules_test test_button_defaults PREFIX "/kos" FILES window-buttons.json)
     add_test(NAME rules_test COMMAND rules_test)
+
+    add_executable(accessibility_layout_test
+        tests/accessibility_layout_test.cpp
+        windowbuttons/accessibilitylayout.cpp
+        windowbuttons/panelgeometry.cpp
+        windowappearance/contour.cpp)
+    target_link_libraries(accessibility_layout_test PRIVATE Qt6::Gui)
+    add_test(NAME accessibility_layout_test COMMAND accessibility_layout_test)
 
     add_executable(titlebar_tint_test tests/titlebar_tint_test.cpp
         windowbuttons/titlebartint.cpp)
