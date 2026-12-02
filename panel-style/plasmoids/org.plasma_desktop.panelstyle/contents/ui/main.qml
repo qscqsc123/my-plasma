@@ -5,6 +5,7 @@ pragma ComponentBehavior: Bound
 // Panel style entry point. Add a custom background to the host panel and apply styles to the native task manager and tray.
 import QtQuick
 import QtQuick.Layouts
+import QtQml.Models
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
@@ -31,6 +32,8 @@ PlasmoidItem {
         return null;
     }
     readonly property bool customBackground: panelSurface !== null && Plasmoid.configuration.customBackground
+    readonly property bool liquidGlass: customBackground && Plasmoid.configuration.liquidGlassEnabled
+    readonly property bool liquidGlassBlur: liquidGlass && Plasmoid.configuration.liquidGlassBlur
     readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
@@ -52,8 +55,21 @@ PlasmoidItem {
     Binding {
         target: style.panelSurface ? Plasmoid.containment : null
         property: "backgroundHints"
-        value: PlasmaCore.Types.NoBackground
+        value: style.liquidGlassBlur ? PlasmaCore.Types.StandardBackground : PlasmaCore.Types.NoBackground
         when: style.customBackground
+    }
+
+    Instantiator {
+        // 保留原生面板的模糊区域，只隐藏主题绘制的底板。
+        // Keep the native panel's blur region while hiding its theme artwork.
+        model: style.liquidGlassBlur ? style.panelSurface.children.filter(item =>
+            item.imagePath === "widgets/panel-background" || item.imagePath === "solid/widgets/panel-background") : []
+        delegate: Binding {
+            required property Item modelData
+            target: modelData
+            property: "visible"
+            value: false
+        }
     }
 
     Rectangle {
@@ -74,10 +90,14 @@ PlasmoidItem {
         bottomLeftRadius: cornerRadius(Plasmoid.configuration.bottomLeftRadius)
         bottomRightRadius: cornerRadius(Plasmoid.configuration.bottomRightRadius)
         readonly property real opacityFraction: Plasmoid.configuration.backgroundOpacity / 100
-        color: Qt.alpha(Kirigami.Theme.backgroundColor, opacityFraction)
-        gradient: Plasmoid.configuration.glassBackground ? glassGradient : null
-        border.width: Plasmoid.configuration.glassBackground && opacityFraction > 0 ? 1 : 0
-        border.color: Qt.alpha("white", Math.min(0.7, opacityFraction * 1.4))
+        readonly property bool legacyGlass: !style.liquidGlass && Plasmoid.configuration.glassBackground
+        readonly property color glassTint: Kirigami.Theme.backgroundColor.hslLightness < 0.5 ? "#1f1f26" : "#f5f7ff"
+        readonly property real edgeOpacity: style.liquidGlass ? Plasmoid.configuration.liquidGlassEdge / 100
+            : legacyGlass ? Math.min(0.7, opacityFraction * 1.4) : 0
+        color: Qt.alpha(style.liquidGlass ? glassTint : Kirigami.Theme.backgroundColor, opacityFraction)
+        gradient: legacyGlass ? glassGradient : null
+        border.width: edgeOpacity > 0 ? 1 : 0
+        border.color: Qt.alpha("white", edgeOpacity)
 
         Gradient {
             id: glassGradient
@@ -89,6 +109,25 @@ PlasmoidItem {
             GradientStop {
                 position: 1
                 color: Qt.alpha(Kirigami.Theme.backgroundColor, background.opacityFraction * 0.8)
+            }
+        }
+
+        Rectangle {
+            id: sheen
+            readonly property real strength: Plasmoid.configuration.liquidGlassHighlight / 100
+            visible: style.liquidGlass && strength > 0
+            anchors.fill: parent
+            anchors.margins: background.border.width
+            topLeftRadius: Math.max(0, background.topLeftRadius - anchors.margins)
+            topRightRadius: Math.max(0, background.topRightRadius - anchors.margins)
+            bottomLeftRadius: Math.max(0, background.bottomLeftRadius - anchors.margins)
+            bottomRightRadius: Math.max(0, background.bottomRightRadius - anchors.margins)
+            gradient: Gradient {
+                orientation: style.vertical ? Gradient.Horizontal : Gradient.Vertical
+                GradientStop { position: 0; color: Qt.alpha("white", sheen.strength) }
+                GradientStop { position: 0.35; color: Qt.alpha("white", sheen.strength * 0.25) }
+                GradientStop { position: 0.75; color: Qt.alpha("white", sheen.strength * 0.0625) }
+                GradientStop { position: 1; color: Qt.alpha("white", sheen.strength * 0.375) }
             }
         }
 

@@ -104,11 +104,9 @@ install_package() {
         kpackagetool6 --type "$type" --install "$source"
     fi
 }
-for source in "$root"/dock/plasmoids/* "$root"/panel-style/plasmoids/*; do
+bash "$root/dock/install.sh" --missing-only
+for source in "$root"/panel-style/plasmoids/*; do
     install_package Plasma/Applet "${source##*/}" "$source"
-done
-for source in "$root"/dock/layout-templates/*; do
-    install_package Plasma/LayoutTemplate "${source##*/}" "$source"
 done
 
 result=$(evaluate apply) || die '应用布局时 Plasma Shell 调用失败。'

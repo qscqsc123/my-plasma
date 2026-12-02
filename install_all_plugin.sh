@@ -86,7 +86,7 @@ plan_plasma
 if [[ -f /etc/arch-release && -z ${CMAKE_PREFIX_PATH:-}${ECM_DIR:-}${VULKAN_SDK:-} ]] \
     && command -v pacman >/dev/null; then
     arch_deps=(base-devel cmake ninja extra-cmake-modules vulkan-headers kwin kdecoration
-               qt6-base kconfig kcoreaddons kcmutils wayland libepoxy libxcb)
+               qt6-base qt6-declarative kconfig kcoreaddons kcmutils wayland libepoxy libxcb)
     missing=$(pacman -T "${arch_deps[@]}") || [[ $? -eq 127 ]] || die '无法检查 Arch Linux 编译依赖。'
     if [[ -n $missing ]]; then
         command -v sudo >/dev/null || die '补装 Arch Linux 编译依赖需要 sudo。'

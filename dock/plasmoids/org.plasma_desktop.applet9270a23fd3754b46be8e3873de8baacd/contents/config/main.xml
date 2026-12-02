@@ -236,8 +236,21 @@
     <entry name="blurOpacity" type="Double">
       <label>Opacity / translucency of the dock container background.</label>
       <default>0.35</default>
-      <min>0.05</min>
+      <min>0.0</min>
       <max>1.0</max>
+    </entry>
+    <entry name="liquidGlassBlur" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="liquidGlassHighlight" type="Int">
+      <default>16</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+    <entry name="liquidGlassEdge" type="Int">
+      <default>22</default>
+      <min>0</min>
+      <max>100</max>
     </entry>
     <entry name="blurSaturation" type="Double">
       <label>Color saturation / vibrancy behind the blurred dock.</label>

@@ -10,6 +10,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
+import QtQml.Models
 
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents3
@@ -124,17 +125,15 @@ PlasmoidItem {
         ? Plasmoid.configuration.containerBackgroundType
         : 0
     readonly property color containerBackgroundColor: Plasmoid.configuration.containerBackgroundColor || "#202024"
-    readonly property int configuredBorderWidth: Plasmoid.configuration.containerBorderWidth !== undefined
-        ? Plasmoid.configuration.containerBorderWidth
-        : 1
+    readonly property real glassEdge: Plasmoid.configuration.liquidGlassEdge / 100
+    readonly property int configuredBorderWidth: containerBackgroundType === 4
+        ? (glassEdge > 0 ? 1 : 0) : (Plasmoid.configuration.containerBorderWidth ?? 1)
     readonly property int containerBorderWidth: configuredBorderWidth > 0
-        ? Math.max(1, Math.round(configuredBorderWidth * dockScale)) : 0
+        ? (containerBackgroundType === 4 ? 1 : Math.max(1, Math.round(configuredBorderWidth * dockScale))) : 0
     readonly property color containerBorderColor: Plasmoid.configuration.containerBorderColor || "#38ffffff"
     readonly property color runningIndicatorColor: Plasmoid.configuration.runningIndicatorColor || "#2689c7"
     readonly property bool showUnpinnedApps: Plasmoid.configuration.showUnpinnedApps
-    readonly property real blurOpacity: (Plasmoid.configuration.blurOpacity !== undefined && Plasmoid.configuration.blurOpacity > 0)
-        ? Plasmoid.configuration.blurOpacity
-        : 0.35
+    readonly property real backgroundOpacity: Plasmoid.configuration.blurOpacity ?? 0.35
     readonly property real blurSaturation: (Plasmoid.configuration.blurSaturation !== undefined)
         ? Plasmoid.configuration.blurSaturation
         : 1.3
@@ -524,13 +523,69 @@ PlasmoidItem {
         }
     }
 
-    // 原生面板容器中的组件和程序坞共享胶囊背景。
-    // Widgets in the native panel containment share the Dock's capsule background.
+    readonly property bool controlsPanelBackground: inPanel
+        && (panelWidgets.layout !== null || Plasmoid.containment?.applets.length === 1)
+    readonly property bool useNativeGlassBlur: panelWidgets.panelViewItem !== null && nativeBlurMask.item !== null
+        && dockBackground.width > 0 && dockBackground.height > 0
+
+    Loader {
+        id: nativeBlurMask
+        active: tasks.controlsPanelBackground && panelWidgets.panelViewItem !== null
+            && tasks.containerBackgroundType === 4 && Plasmoid.configuration.liquidGlassBlur
+        source: active ? "DockNativeBlurMask.qml" : ""
+    }
+
+    // PanelView 会自行加上浮动偏移。遮罩先换算到面板未偏移的坐标。
+    // PanelView adds the floating offset itself. Give it the mask relative to that origin.
+    Binding {
+        target: panelWidgets.panelViewItem
+        property: "panelMask"
+        when: tasks.useNativeGlassBlur
+        value: {
+            if (!tasks.useNativeGlassBlur) {
+                return undefined;
+            }
+            const rect = panelWidgets.sceneBounds(dockBackground, !panelWidgets.backgroundHost && tasks.rotation === 180);
+            const offset = panelWidgets.panelViewItem.floatingTranslucentItemOffset;
+            return nativeBlurMask.item.roundedRect(Qt.rect(rect.x - offset.x, rect.y - offset.y, rect.width, rect.height),
+                dockBackground.radius);
+        }
+    }
+
+    // 原生面板处理模糊与对比度，玻璃底板仍由 Dock 绘制。
+    // The native panel handles blur and contrast while the Dock paints the glass surface.
     Binding {
         target: Plasmoid.containment
         property: "backgroundHints"
-        value: PlasmaCore.Types.NoBackground
-        when: tasks.inPanel && (panelWidgets.layout !== null || Plasmoid.containment?.applets.length === 1)
+        value: tasks.useNativeGlassBlur ? PlasmaCore.Types.StandardBackground : PlasmaCore.Types.NoBackground
+        when: tasks.controlsPanelBackground
+    }
+
+    Instantiator {
+        model: tasks.useNativeGlassBlur ? panelWidgets.panelViewItem.children.filter(item =>
+            item.imagePath === "widgets/panel-background" || item.imagePath === "solid/widgets/panel-background") : []
+        delegate: Binding {
+            required property Item modelData
+            target: modelData
+            property: "visible"
+            value: false
+        }
+    }
+
+    Instantiator {
+        // PanelView 禁用延伸到屏幕边缘的阴影。用屏幕跨度隐藏四边宿主阴影。
+        // PanelView disables shadows reaching a screen edge. Use the screen span to suppress all four host shadows.
+        model: ["leftShadowMargin", "rightShadowMargin", "topShadowMargin", "bottomShadowMargin"]
+        delegate: Binding {
+            required property string modelData
+            target: panelWidgets.panelViewItem
+            property: modelData
+            when: tasks.useNativeGlassBlur
+            value: {
+                const screen = Plasmoid.containment?.screenGeometry;
+                return Math.max(screen?.width ?? 0, screen?.height ?? 0);
+            }
+        }
     }
 
     Plasmoid.onUserConfiguringChanged: {
@@ -963,7 +1018,9 @@ PlasmoidItem {
                 customBackgroundColor: tasks.containerBackgroundColor
                 customBorderWidth: tasks.containerBorderWidth
                 customBorderColor: tasks.containerBorderColor
-                blurOpacity: tasks.blurOpacity
+                backgroundOpacity: tasks.backgroundOpacity
+                glassHighlight: Plasmoid.configuration.liquidGlassHighlight / 100
+                glassEdge: tasks.glassEdge
                 blurSaturation: tasks.blurSaturation
                 blurContrast: tasks.blurContrast
                 blurBrightness: tasks.blurBrightness

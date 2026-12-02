@@ -245,15 +245,15 @@ Item {
             right - left, bottom - top);
     }
 
-    // Override just the overlap test, not Plasma's timer or screen-edge reveal behavior.
-    // 只替换重叠判定，沿用 Plasma 的防闪烁计时和屏幕边缘唤出逻辑。
     readonly property Item panelViewItem: {
-        const item = dedicatedPanel ? panel?.parent?.parent : null;
+        const item = panel?.parent?.parent;
         // Check for the property without subscribing to the value we replace below.
         // 只检查属性是否存在，不依赖下方绑定会改写的属性值。
         return item && item.containment === panel && typeof item.touchingWindowDirectChanged === "function" ? item : null;
     }
-    readonly property bool useCapsuleDodge: !!panelViewItem && !dock.shouldShrinkToZero
+    // 模糊和窗口避让使用同一个胶囊位置，避让仍由原生面板计时和唤出。
+    // Blur and dodge use the same capsule geometry. Plasma still handles dodge timing and reveal.
+    readonly property bool useCapsuleDodge: dedicatedPanel && !!panelViewItem && !dock.shouldShrinkToZero
         && dock.panelWindow?.visibilityMode === PlasmaShell.Panel.DodgeWindows
 
     Loader {

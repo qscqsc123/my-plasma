@@ -9,10 +9,12 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 data=${XDG_DATA_HOME:-$HOME/.local/share}/plasma
 config=${XDG_CONFIG_HOME:-$HOME/.config}
 state=${XDG_STATE_HOME:-$HOME/.local/state}
+blur_dir=contents/ui/blur
+blur_plugin=libdockregionplugin.so
 
 case ${1:-} in
-    -h|--help) printf '用法：bash install.sh [--check]（不需要 sudo；升级前先停止 Plasma Shell）\n'; exit 0 ;;
-    --check) [[ $# -eq 1 ]] || exit 2 ;;
+    -h|--help) printf '用法：bash install.sh [--check | --missing-only]（不需要 sudo；升级前先停止 Plasma Shell）\n'; exit 0 ;;
+    --check|--missing-only) [[ $# -eq 1 ]] || exit 2 ;;
     '') [[ $# -eq 0 ]] || exit 2 ;;
     *) printf '未知参数：%s\n' "$1" >&2; exit 2 ;;
 esac
@@ -20,6 +22,22 @@ if ((EUID == 0)); then printf '请以桌面用户运行，不要使用 sudo。\n
 command -v kpackagetool6 >/dev/null || { printf '找不到 kpackagetool6，请先安装 KDE Plasma 6。\n' >&2; exit 1; }
 packages=("$root"/plasmoids/* "$root"/layout-templates/*)
 (( ${#packages[@]} > 0 )) || { printf '找不到安装文件，请复制完整的 Dock 目录。\n' >&2; exit 1; }
+
+installed_package_matches() {
+    local src=$1 installed=$2
+    if [[ -f $src/$blur_dir/CMakeLists.txt ]]; then
+        [[ -f $installed/$blur_dir/$blur_plugin ]] \
+            && diff -qr --exclude="$blur_plugin" -- "$src" "$installed" >/dev/null 2>&1
+    elif [[ ${src##*/} == TahoeLauncher ]]; then
+        # 应用商店装的 Tahoe 可能只有运行文件；仓库还包含文档和打包资料。
+        # Tahoe from the app store may contain only runtime files. The repository also includes packaging materials and documentation.
+        cmp -s -- "$src/metadata.json" "$installed/metadata.json" \
+            && diff -qr -- "$src/contents" "$installed/contents" >/dev/null 2>&1
+    else
+        diff -qr -- "$src" "$installed" >/dev/null 2>&1
+    fi
+}
+
 operations=()
 types=()
 upgrade=false
@@ -32,13 +50,10 @@ for src in "${packages[@]}"; do
         layout-templates/*) type=Plasma/LayoutTemplate ;;
     esac
     operation=--install
-    if [[ -e $data/$relative || -L $data/$relative ]]; then
-        # 应用商店装的 Tahoe 只有运行文件，仓库还有文档和打包资料。
-        # Tahoe installed from the app store contains only runtime files. The repository also includes documentation and packaging materials.
-        if diff -qr -- "$src" "$data/$relative" >/dev/null 2>&1 \
-            || { [[ $id == TahoeLauncher ]] \
-                && cmp -s -- "$src/metadata.json" "$data/$relative/metadata.json" \
-                && diff -qr -- "$src/contents" "$data/$relative/contents" >/dev/null 2>&1; }; then
+    if [[ ${1:-} == --missing-only ]] && kpackagetool6 --type "$type" --show "$id" >/dev/null 2>&1; then
+        operation=skip
+    elif [[ -e $data/$relative || -L $data/$relative ]]; then
+        if [[ ${1:-} == --missing-only ]] || installed_package_matches "$src" "$data/$relative"; then
             operation=skip
         else
             operation=--upgrade
@@ -67,13 +82,33 @@ if $upgrade; then
     printf '布局备份：%s\n' "$backup"
 fi
 
+stage=''
+trap 'if [[ -n $stage ]]; then rm -rf -- "$stage"; fi' EXIT
+# 先编译所有需要更新的模块，再替换已安装的包。
+# Build the modules before replacing any installed packages.
+for i in "${!packages[@]}"; do
+    src=${packages[i]}
+    if [[ ${operations[i]} != skip && -f $src/$blur_dir/CMakeLists.txt ]]; then
+        command -v cmake >/dev/null || { printf '%s\n' '编译 Dock 背景模糊模块需要 CMake、C++ 编译器和 Qt 6 开发文件。' >&2; exit 1; }
+        if [[ -z $stage ]]; then stage=$(mktemp -d); fi
+        staged_package=$stage/${src#"$root/"}
+        build=$stage/build/${src##*/}
+        mkdir -p -- "$(dirname -- "$staged_package")"
+        cp -a -- "$src" "$staged_package"
+        cmake -S "$src/$blur_dir" -B "$build" -DCMAKE_BUILD_TYPE=Release
+        cmake --build "$build" --parallel
+        cmake --install "$build" --prefix "$staged_package/$blur_dir"
+    fi
+done
+
 for i in "${!packages[@]}"; do
     src=${packages[i]}
     type=${types[i]}
+    relative=${src#"$root/"}
+    if [[ -n $stage && -d $stage/$relative ]]; then src=$stage/$relative; fi
     case ${operations[i]} in
         --install) kpackagetool6 --type "$type" --install "$src" ;;
         --upgrade)
-            relative=${src#"$root/"}
             previous=$backup/packages/$relative
             mkdir -p -- "$(dirname -- "$previous")"
             cp -a -- "$data/$relative" "$previous"

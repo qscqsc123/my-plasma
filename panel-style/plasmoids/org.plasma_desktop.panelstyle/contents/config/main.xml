@@ -5,6 +5,10 @@
     <group name="General">
         <entry name="customBackground" type="Bool"><default>true</default></entry>
         <entry name="glassBackground" type="Bool"><default>false</default></entry>
+        <entry name="liquidGlassEnabled" type="Bool"><default>false</default></entry>
+        <entry name="liquidGlassBlur" type="Bool"><default>true</default></entry>
+        <entry name="liquidGlassHighlight" type="Int"><default>16</default><min>0</min><max>100</max></entry>
+        <entry name="liquidGlassEdge" type="Int"><default>22</default><min>0</min><max>100</max></entry>
         <entry name="cornerRadius" type="Int"><default>10</default><min>0</min><max>64</max></entry>
         <entry name="topLeftRadius" type="Int"><default>-1</default><min>-1</min><max>64</max></entry>
         <entry name="topRightRadius" type="Int"><default>-1</default><min>-1</min><max>64</max></entry>

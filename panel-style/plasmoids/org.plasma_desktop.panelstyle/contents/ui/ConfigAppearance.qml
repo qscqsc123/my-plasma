@@ -9,6 +9,10 @@ import org.kde.kirigami as Kirigami
 KCM.SimpleKCM {
     property alias cfg_customBackground: customBackground.checked
     property alias cfg_glassBackground: glassBackground.checked
+    property alias cfg_liquidGlassEnabled: liquidGlass.checked
+    property alias cfg_liquidGlassBlur: glassBlur.checked
+    property alias cfg_liquidGlassHighlight: glassHighlight.value
+    property alias cfg_liquidGlassEdge: glassEdge.value
     property alias cfg_topLeftRadius: topLeft.value
     property alias cfg_topRightRadius: topRight.value
     property alias cfg_bottomLeftRadius: bottomLeft.value
@@ -38,7 +42,46 @@ KCM.SimpleKCM {
         Controls.CheckBox {
             id: glassBackground
             text: i18n("玻璃渐变和描边")
+            enabled: customBackground.checked && !liquidGlass.checked
+        }
+
+        Controls.CheckBox {
+            id: liquidGlass
+            text: i18n("液态玻璃")
             enabled: customBackground.checked
+        }
+
+        Controls.CheckBox {
+            id: glassBlur
+            text: i18n("使用系统背景模糊")
+            enabled: liquidGlass.enabled && liquidGlass.checked
+        }
+
+        Controls.SpinBox {
+            id: opacityPercent
+            Kirigami.FormData.label: i18n("背景不透明度（%）：")
+            enabled: customBackground.checked
+            from: 0
+            to: 100
+            editable: true
+        }
+
+        Controls.SpinBox {
+            id: glassHighlight
+            Kirigami.FormData.label: i18n("玻璃高光强度（%）：")
+            enabled: liquidGlass.enabled && liquidGlass.checked
+            from: 0
+            to: 100
+            editable: true
+        }
+
+        Controls.SpinBox {
+            id: glassEdge
+            Kirigami.FormData.label: i18n("玻璃边缘亮度（%）：")
+            enabled: liquidGlass.enabled && liquidGlass.checked
+            from: 0
+            to: 100
+            editable: true
         }
 
         CornerSpinBox {
@@ -63,15 +106,6 @@ KCM.SimpleKCM {
             id: bottomRight
             Kirigami.FormData.label: i18n("右下圆角（逻辑像素）：")
             enabled: customBackground.checked
-        }
-
-        Controls.SpinBox {
-            id: opacityPercent
-            Kirigami.FormData.label: i18n("背景不透明度（%）：")
-            enabled: customBackground.checked
-            from: 0
-            to: 100
-            editable: true
         }
 
         Controls.CheckBox {

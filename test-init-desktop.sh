@@ -125,7 +125,10 @@ launchers = (
 assert dock_config["launchers"] == launchers, dock_config["launchers"]
 assert dock_config["containerBackgroundType"] == "LiquidGlass"
 
-schema = Path(sys.argv[3]) / "plasma/plasmoids" / dock[8][1] / "contents/config/main.xml"
+plasmoids = Path(sys.argv[3]) / "plasma/plasmoids"
+dock_contents = plasmoids / dock[8][1] / "contents"
+assert (dock_contents / "ui/blur/libdockregionplugin.so").is_file()
+schema = dock_contents / "config/main.xml"
 entries = {entry.attrib["name"]: entry for entry in ET.parse(schema).findall(".//{*}entry")}
 defaults = {name: entry.findtext("{*}default") for name, entry in entries.items()}
 assert defaults["launchers"] == launchers
@@ -135,6 +138,11 @@ for key, value in {"iconSize": "44", "iconSpacing": "2", "verticalPadding": "2",
     assert defaults[key] == value, (key, defaults[key])
 background = entries["containerBackgroundType"]
 assert background.findall("{*}choices/{*}choice")[int(defaults["containerBackgroundType"])].attrib["name"] == "LiquidGlass"
+panel_schema = plasmoids / "org.plasma_desktop.panelstyle/contents/config/main.xml"
+panel_defaults = {entry.attrib["name"]: entry.findtext("{*}default")
+                  for entry in ET.parse(panel_schema).findall(".//{*}entry")}
+for key in ("liquidGlassBlur", "liquidGlassHighlight", "liquidGlassEdge"):
+    assert defaults[key] == panel_defaults[key], (key, defaults[key], panel_defaults[key])
 PY
 
 if [[ ${1:-} == --with-kwin ]]; then

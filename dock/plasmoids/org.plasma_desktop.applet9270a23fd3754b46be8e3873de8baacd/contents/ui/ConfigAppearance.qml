@@ -22,6 +22,10 @@ KCMUtils.SimpleKCM {
 
     readonly property bool plasmaPaAvailable: Qt.createComponent("PulseAudio.qml").status === Component.Ready
     readonly property bool blurPluginAvailable: Qt.createComponent("BlurAreaBridge.qml").status === Component.Ready
+    readonly property bool liquidGlass: containerBackgroundTypeComboBox.currentIndex === 4
+    readonly property bool systemBlur: containerBackgroundTypeComboBox.currentIndex === 3
+    readonly property bool nativeBlurAvailable: Plasmoid.containment?.containmentType === PlasmaCore.Containment.Panel
+        && Qt.createComponent("DockNativeBlurMask.qml").status === Component.Ready
     readonly property bool plasmoidVertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
     readonly property bool iconOnly: true
 
@@ -40,6 +44,9 @@ KCMUtils.SimpleKCM {
     property alias cfg_containerBackgroundType: containerBackgroundTypeComboBox.currentIndex
     property color cfg_containerBackgroundColor: Plasmoid.configuration.containerBackgroundColor || "#202024"
     property real cfg_blurOpacity: Plasmoid.configuration.blurOpacity !== undefined ? Plasmoid.configuration.blurOpacity : 0.35
+    property alias cfg_liquidGlassBlur: glassBlur.checked
+    property alias cfg_liquidGlassHighlight: glassHighlight.value
+    property alias cfg_liquidGlassEdge: glassEdge.value
     property real cfg_blurSaturation: Plasmoid.configuration.blurSaturation !== undefined ? Plasmoid.configuration.blurSaturation : 1.3
     property real cfg_blurContrast: Plasmoid.configuration.blurContrast !== undefined ? Plasmoid.configuration.blurContrast : 1.0
     property real cfg_blurBrightness: Plasmoid.configuration.blurBrightness !== undefined ? Plasmoid.configuration.blurBrightness : 1.0
@@ -52,9 +59,6 @@ KCMUtils.SimpleKCM {
 
     onCfg_zoomMultiplierChanged: {
         zoomMultiplierSpinBox.value = Math.round(cfg_zoomMultiplier * 10);
-    }
-    onCfg_blurOpacityChanged: {
-        blurOpacitySpinBox.value = Math.round(cfg_blurOpacity * 100);
     }
     onCfg_blurSaturationChanged: {
         blurSaturationSpinBox.value = Math.round(cfg_blurSaturation * 10);
@@ -239,8 +243,8 @@ KCMUtils.SimpleKCM {
         }
 
         QQC2.Label {
-            visible: (containerBackgroundTypeComboBox.currentIndex === 3 || containerBackgroundTypeComboBox.currentIndex === 4) && !root.blurPluginAvailable
-            text: i18nc("@info:usagetip", "系统模糊需要上游 GitHub 项目提供的可选 C++ 模块。缺少该模块时会使用 QML 半透明效果。")
+            visible: root.systemBlur && !root.blurPluginAvailable
+            text: i18nc("@info:usagetip", "启用 Dock 背景模糊需要 Dock 模糊模块。当前使用半透明背景。")
             font: Kirigami.Theme.smallFont
             opacity: 0.75
             wrapMode: Text.WordWrap
@@ -277,28 +281,45 @@ KCMUtils.SimpleKCM {
             }
         }
 
+        QQC2.CheckBox {
+            id: glassBlur
+            visible: root.liquidGlass
+            enabled: root.nativeBlurAvailable
+            text: i18n("使用系统背景模糊")
+        }
+
         QQC2.SpinBox {
             id: blurOpacitySpinBox
-            visible: containerBackgroundTypeComboBox.currentIndex === 2 || containerBackgroundTypeComboBox.currentIndex === 3 || containerBackgroundTypeComboBox.currentIndex === 4
-            Kirigami.FormData.label: i18nc("@label:spinbox", "背景不透明度：")
-            from: 5
-            to: 95
-            stepSize: 5
-            value: Math.round((Plasmoid.configuration.blurOpacity !== undefined ? Plasmoid.configuration.blurOpacity : 0.35) * 100)
-            textFromValue: function(value, locale) {
-                return value + "%";
-            }
-            valueFromText: function(text, locale) {
-                return parseInt(text.replace("%", ""), 10) || 0;
-            }
-            onValueChanged: {
-                root.cfg_blurOpacity = value / 100.0;
-            }
+            visible: containerBackgroundTypeComboBox.currentIndex === 2 || root.systemBlur || root.liquidGlass
+            Kirigami.FormData.label: i18n("背景不透明度（%）：")
+            from: 0
+            to: 100
+            editable: true
+            value: Math.round(root.cfg_blurOpacity * 100)
+            onValueModified: root.cfg_blurOpacity = value / 100
+        }
+
+        QQC2.SpinBox {
+            id: glassHighlight
+            visible: root.liquidGlass
+            Kirigami.FormData.label: i18n("玻璃高光强度（%）：")
+            from: 0
+            to: 100
+            editable: true
+        }
+
+        QQC2.SpinBox {
+            id: glassEdge
+            visible: root.liquidGlass
+            Kirigami.FormData.label: i18n("玻璃边缘亮度（%）：")
+            from: 0
+            to: 100
+            editable: true
         }
 
         QQC2.SpinBox {
             id: blurSaturationSpinBox
-            visible: containerBackgroundTypeComboBox.currentIndex === 3 || containerBackgroundTypeComboBox.currentIndex === 4
+            visible: root.systemBlur && root.blurPluginAvailable
             Kirigami.FormData.label: i18nc("@label:spinbox", "模糊饱和度：")
             from: 0
             to: 20
@@ -317,7 +338,7 @@ KCMUtils.SimpleKCM {
 
         QQC2.SpinBox {
             id: blurContrastSpinBox
-            visible: containerBackgroundTypeComboBox.currentIndex === 3 || containerBackgroundTypeComboBox.currentIndex === 4
+            visible: root.systemBlur && root.blurPluginAvailable
             Kirigami.FormData.label: i18nc("@label:spinbox", "模糊对比度：")
             from: 5
             to: 15
@@ -336,7 +357,7 @@ KCMUtils.SimpleKCM {
 
         QQC2.SpinBox {
             id: blurBrightnessSpinBox
-            visible: containerBackgroundTypeComboBox.currentIndex === 3 || containerBackgroundTypeComboBox.currentIndex === 4
+            visible: root.systemBlur && root.blurPluginAvailable
             Kirigami.FormData.label: i18nc("@label:spinbox", "模糊亮度：")
             from: 5
             to: 15
@@ -355,6 +376,7 @@ KCMUtils.SimpleKCM {
 
         QQC2.SpinBox {
             id: containerBorderWidthSpinBox
+            visible: !root.liquidGlass
             Kirigami.FormData.label: i18nc("@label:spinbox", "边框粗细（像素）：")
             from: 0
             to: 10
@@ -363,7 +385,7 @@ KCMUtils.SimpleKCM {
         }
 
         RowLayout {
-            visible: containerBorderWidthSpinBox.value > 0
+            visible: containerBorderWidthSpinBox.visible && containerBorderWidthSpinBox.value > 0
             Kirigami.FormData.label: i18nc("@label", "边框颜色：")
             spacing: Kirigami.Units.smallSpacing
 

@@ -8,6 +8,8 @@ dock栏高度受面板高度限制
 
 在本目录运行 `bash install.sh`，不用 `sudo`。然后右键桌面，选 **进入编辑模式 → 添加面板 → Plasma 原生 Dock**。如果没看到菜单项，注销并重新登录。不要从「添加小组件」找 Dock。
 
+安装器会编译一个用于胶囊模糊区域的 Qt 模块，需要 CMake、C++ 编译器以及 Qt 6 Gui 和 Qml 的开发文件。Arch Linux 对应 `base-devel`、`cmake`、`qt6-base`、`qt6-declarative` 和 `vulkan-headers`。
+
 脚本不会删除现有面板，也不会安装微信、QQ 等应用。没装的应用可能不显示。
 
 ## 更新
