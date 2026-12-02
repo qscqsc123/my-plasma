@@ -105,15 +105,18 @@ PlasmoidItem {
     readonly property int configuredIconSpacing: (Plasmoid.configuration.iconSpacing !== undefined && Plasmoid.configuration.iconSpacing >= 0)
         ? Plasmoid.configuration.iconSpacing
         : 4
-    readonly property int horizontalPadding: Plasmoid.configuration.horizontalPadding !== undefined
+    readonly property int configuredHorizontalPadding: Plasmoid.configuration.horizontalPadding !== undefined
         ? Plasmoid.configuration.horizontalPadding
         : 10
     // 设置值是额外留白，指示点与边框所需的空间另由布局计算。
     // The setting adds extra padding. The layout separately accounts for the indicator dots and border.
-    readonly property int verticalPadding: 4 + (Plasmoid.configuration.verticalPadding ?? 0)
-    readonly property int elevation: Plasmoid.configuration.elevation !== undefined
+    readonly property int configuredVerticalPadding: 4 + (Plasmoid.configuration.verticalPadding ?? 0)
+    readonly property int configuredElevation: Plasmoid.configuration.elevation !== undefined
         ? Plasmoid.configuration.elevation
         : 8
+    readonly property int horizontalPadding: Math.round(configuredHorizontalPadding * dockScale)
+    readonly property int verticalPadding: Math.round(configuredVerticalPadding * dockScale)
+    readonly property real elevation: configuredElevation * dockScale
     readonly property bool autoAdjustPanelThickness: Plasmoid.configuration.autoAdjustPanelThickness !== undefined
         ? Plasmoid.configuration.autoAdjustPanelThickness
         : true
@@ -121,9 +124,11 @@ PlasmoidItem {
         ? Plasmoid.configuration.containerBackgroundType
         : 0
     readonly property color containerBackgroundColor: Plasmoid.configuration.containerBackgroundColor || "#202024"
-    readonly property int containerBorderWidth: Plasmoid.configuration.containerBorderWidth !== undefined
+    readonly property int configuredBorderWidth: Plasmoid.configuration.containerBorderWidth !== undefined
         ? Plasmoid.configuration.containerBorderWidth
         : 1
+    readonly property int containerBorderWidth: configuredBorderWidth > 0
+        ? Math.max(1, Math.round(configuredBorderWidth * dockScale)) : 0
     readonly property color containerBorderColor: Plasmoid.configuration.containerBorderColor || "#38ffffff"
     readonly property color runningIndicatorColor: Plasmoid.configuration.runningIndicatorColor || "#2689c7"
     readonly property bool showUnpinnedApps: Plasmoid.configuration.showUnpinnedApps
@@ -148,9 +153,10 @@ PlasmoidItem {
     readonly property int zoomBlastRadius: Plasmoid.configuration.zoomBlastRadius !== undefined
         ? Plasmoid.configuration.zoomBlastRadius
         : 2
-    readonly property int hoverElevation: Plasmoid.configuration.hoverElevation !== undefined
+    readonly property int configuredHoverElevation: Plasmoid.configuration.hoverElevation !== undefined
         ? Plasmoid.configuration.hoverElevation
         : 12
+    readonly property real hoverElevation: configuredHoverElevation * dockScale
     readonly property int zoomAnimationType: Plasmoid.configuration.zoomAnimationType !== undefined
         ? Plasmoid.configuration.zoomAnimationType
         : 0
@@ -232,29 +238,87 @@ PlasmoidItem {
         }
     }
 
-    readonly property int runningIndicatorSize: 4
-    readonly property int runningIndicatorGap: 2
-    readonly property int crossAxisPadding: vertical ? horizontalPadding : verticalPadding
-    // 只扩大指示点所在的一侧，留出边框和至少一个像素的余量。
-    // Enlarge only the indicator side, allowing room for the border and at least one extra pixel.
-    readonly property int indicatorSidePadding: Math.max(crossAxisPadding,
-        runningIndicatorGap + runningIndicatorSize + containerBorderWidth + 1)
-    readonly property real indicatorCenterOffset: (indicatorSidePadding - crossAxisPadding) / 2
-    readonly property int capsuleThickness: iconSize + crossAxisPadding + indicatorSidePadding
-    readonly property int targetThickness: capsuleThickness + elevation
+    readonly property real runningIndicatorSize: 4 * dockScale
+    readonly property real runningIndicatorGap: 2 * dockScale
+    readonly property real crossAxisPadding: configuredCrossAxisPadding * dockScale
+    // Keep both sides inside the border. The outer side also fits the running dot and its gap.
+    // 两侧都留出边框所需的空间；靠屏幕边缘的一侧还要容纳运行圆点和间隔。
+    readonly property int configuredCrossAxisPadding: Math.max(configuredBorderWidth + 1,
+        vertical ? configuredHorizontalPadding : configuredVerticalPadding)
+    readonly property int configuredIndicatorSidePadding: Math.max(configuredCrossAxisPadding, 4 + 2 + configuredBorderWidth + 1)
+    readonly property real indicatorSidePadding: (configuredIndicatorSidePadding
+        + (panelThickness > 0 ? configuredElevation : 0)) * dockScale
     readonly property var panelWindow: panelWidgets.layout ? tasks.Window.window : null
+    readonly property int panelThickness: panelWindow?.thickness ?? 0
+    // The capsule fills the configured thickness; Plasma's own floating margins stay outside it.
+    // 胶囊背景占满面板设置的厚度，Plasma 自己的浮动边距仍在背景外。
+    readonly property real capsuleThickness: panelThickness > 0 ? panelThickness : iconSize + crossAxisPadding + indicatorSidePadding
+    readonly property real capsuleElevation: panelThickness > 0 ? 0 : elevation
+    readonly property real laneCenterOffset: (indicatorSidePadding - crossAxisPadding) / 2
 
-    // Grow the panel when the dock settings need more space. Leave a manually
-    // selected larger thickness alone, and don't interfere with the resize handle.
-    // Dock 设置需要更多空间时加厚面板，但保留手动选定的较大厚度，也不干预调整大小的手柄。
-    Timer {
-        interval: 0
-        running: tasks.autoAdjustPanelThickness && tasks.panelWindow?.thickness > 0
-            && !tasks.panelWindow.userConfiguring && tasks.panelWindow.thickness < tasks.targetThickness
-        onTriggered: tasks.panelWindow.thickness = tasks.targetThickness
+    // Size resting icons from the visible thickness. Never reserve full animation travel in the base layout.
+    // 静止图标按可见厚度计算，不为完整的动画行程预留一大片空白。
+    readonly property int preferredPanelThickness: preferredIconSize + configuredCrossAxisPadding
+        + configuredIndicatorSidePadding + configuredElevation
+    readonly property real configuredBounceHeight: Math.max(preferredIconSize * 0.22,
+        configuredCrossAxisPadding + preferredIconSize * 0.05)
+    readonly property int targetThickness: panelThickness || Math.ceil((preferredPanelThickness - configuredCrossAxisPadding
+        + Math.max(configuredCrossAxisPadding, configuredBounceHeight + (zoomEnabled
+            ? preferredIconSize * (configuredZoomMultiplier - 1) + configuredHoverElevation : 0)) + 1) * dockScale)
+
+    // Floating panels may draw into the inner margin, but Wayland clips at the surface edge.
+    // 浮动面板可以画到内侧浮动留白里，但不能超出 Wayland 窗口边界。
+    readonly property real innerFloatingSpace: {
+        if (!panelWindow || !containmentItem || panelThickness <= 0) {
+            return 0;
+        }
+        const pos = containmentItem.Kirigami.ScenePosition;
+        const room = effectiveLocation === PlasmaCore.Types.LeftEdge ? panelWindow.width - pos.x - panelThickness
+            : effectiveLocation === PlasmaCore.Types.RightEdge ? pos.x
+            : effectiveLocation === PlasmaCore.Types.TopEdge ? panelWindow.height - pos.y - panelThickness : pos.y;
+        return Math.max(0, room);
+    }
+    readonly property real innerCapsuleSpace: (capsuleThickness - iconSize) / 2 - laneCenterOffset
+    readonly property real inwardAnimationRoom: panelThickness > 0
+        ? Math.max(0, innerCapsuleSpace + innerFloatingSpace - 1) : Infinity
+    readonly property real bounceHeight: innerFloatingSpace > 1
+        ? Math.max(configuredBounceHeight * dockScale, innerCapsuleSpace + Math.min(innerFloatingSpace - 1, 4 * dockScale))
+        : configuredBounceHeight * dockScale
+    readonly property real hoverScale: {
+        const reach = iconSize * (zoomMultiplier - 1) + hoverElevation;
+        // Keep some travel available when hover and bounce run together.
+        // 悬停和弹跳同时播放时，为弹跳留出一小段位移。
+        return reach > 0 ? Math.min(1, inwardAnimationRoom * 0.8 / reach) : 1;
     }
 
-    readonly property int dividerSpan: 16
+    // Apply automatic growth when appearance settings change, so a manual panel resize stays in effect.
+    // 调整外观设置时才自动加厚面板，保留用户手动调低的面板高度。
+    function requestPanelGrowth(): void {
+        if (autoAdjustPanelThickness && panelWindow?.thickness > 0) {
+            growPanel.restart();
+        }
+    }
+
+    onPreferredIconSizeChanged: requestPanelGrowth()
+    onConfiguredHorizontalPaddingChanged: requestPanelGrowth()
+    onConfiguredVerticalPaddingChanged: requestPanelGrowth()
+    onConfiguredElevationChanged: requestPanelGrowth()
+    onConfiguredBorderWidthChanged: requestPanelGrowth()
+    onAutoAdjustPanelThicknessChanged: requestPanelGrowth()
+
+    Timer {
+        id: growPanel
+        interval: 0
+        onTriggered: {
+            const preferred = Math.ceil(tasks.preferredPanelThickness);
+            if (tasks.autoAdjustPanelThickness && tasks.panelWindow?.thickness > 0
+                    && !tasks.panelWindow.userConfiguring && tasks.panelWindow.thickness < preferred) {
+                tasks.panelWindow.thickness = preferred;
+            }
+        }
+    }
+
+    readonly property int dividerSpan: Math.round(16 * dockScale)
     readonly property bool editingPanel: panelWidgets.editing
     readonly property color dockSeparatorColor: Plasmoid.configuration.dockSeparatorColor || "#808080"
     readonly property list<string> dockSeparatorApps: Plasmoid.configuration.dockSeparatorApps ?? []
@@ -340,53 +404,36 @@ PlasmoidItem {
         ? ((configuredZoomMultiplier - 1.0) * 1.0 * zoomFactorSum)
         : 0.0
 
-    readonly property real fixedOverhead: {
-        const pad = vertical ? (verticalPadding * 2) : (horizontalPadding * 2);
-        const div = (dividerTasks.length + panelWidgets.inlineDividerCount + (showDividerAfterApps ? 1 : 0)) * dividerSpan;
-        const sp = Math.max(0, flowItems.length - 1) * configuredIconSpacing;
-        const extraConst = zoomEnabled ? 24 : 0;
-        return pad + div + sp + extraConst;
+    readonly property real configuredLengthOverhead: {
+        const pad = (vertical ? configuredVerticalPadding : configuredHorizontalPadding) * 2;
+        const widgetDividers = panelWidgets.outsideSlots.reduce((count, slot) => {
+            const id = String(slot.applet.Plasmoid.id);
+            return count + Number(panelWidgets.dividerWidgets.includes(id)) + Number(panelWidgets.dividerWidgetsAfter.includes(id));
+        }, 0);
+        const div = (dividerTasks.length + panelWidgets.inlineDividerCount + widgetDividers + Number(showDividerAfterApps)) * 16;
+        const sp = Math.max(0, flowItems.length + panelWidgets.outsideSlots.length - 1) * configuredIconSpacing;
+        return pad + div + sp;
     }
 
-    readonly property int effectiveIconSize: {
-        if (tasksCount <= 0) {
-            return preferredIconSize;
-        }
-        const availableForIcons = screenAvailableLength - fixedOverhead;
-        const divisor = flowItems.length + (zoomEnabled ? configuredZoomSpanFactor : 0);
-        if (divisor <= 0) {
-            return preferredIconSize;
-        }
-        const maxFittingSize = Math.floor(availableForIcons / divisor);
-        return Math.max(16, Math.min(preferredIconSize, maxFittingSize));
+    readonly property int iconSize: {
+        // Reserve one icon slot per external applet without depending on its icon-size-driven geometry.
+        // 为每个外部小组件预留一个图标位，避免依赖由图标大小决定的小组件几何尺寸。
+        const divisor = flowItems.length + panelWidgets.outsideSlots.length + configuredZoomSpanFactor
+            + configuredLengthOverhead / preferredIconSize;
+        const lengthLimit = tasksCount > 0 && divisor > 0
+            ? Math.max(1, (screenAvailableLength - (zoomEnabled ? 24 : 0)) / divisor) : preferredIconSize;
+        const thicknessLimit = panelThickness > 0
+            ? preferredIconSize * panelThickness / preferredPanelThickness : preferredIconSize;
+        return Math.max(1, Math.floor(Math.min(lengthLimit, thicknessLimit)));
     }
 
-    readonly property int iconSize: effectiveIconSize
-
-    readonly property real zoomMultiplier: {
-        if (!zoomEnabled) {
-            return 1.0;
-        }
-        if (iconSize >= preferredIconSize || preferredIconSize <= 16) {
-            return configuredZoomMultiplier;
-        }
-        const shrinkRatio = preferredIconSize / Math.max(1, iconSize);
-        return configuredZoomMultiplier * Math.pow(shrinkRatio, 0.75);
-    }
-
-    readonly property real zoomSpanFactor: zoomEnabled
-        ? ((zoomMultiplier - 1.0) * 1.0 * zoomFactorSum)
-        : 0.0
-
-    readonly property int effectiveIconSpacing: (iconSize < 28)
-        ? Math.max(1, Math.min(configuredIconSpacing, Math.round(iconSize / 8)))
-        : configuredIconSpacing
-
-    readonly property int iconSpacing: effectiveIconSpacing
+    readonly property real dockScale: iconSize / preferredIconSize
+    readonly property real zoomMultiplier: zoomEnabled ? configuredZoomMultiplier : 1.0
+    readonly property int iconSpacing: Math.round(configuredIconSpacing * dockScale)
 
     readonly property int tasksCount: visibleTasks.length
     readonly property real tasksLength: tasksCount > 0
-        ? (tasksCount * iconSize + Math.max(0, flowItems.length - 1) * effectiveIconSpacing
+        ? (tasksCount * iconSize + Math.max(0, flowItems.length - 1) * iconSpacing
             + dividerTasks.length * dividerSpan + panelWidgets.inlineSpan)
         : 0
 
@@ -397,7 +444,7 @@ PlasmoidItem {
         if (panelWidgets.backgroundHost) {
             return Math.max(0, (vertical ? taskList.implicitHeight : taskList.implicitWidth) - tasksLength);
         }
-        return Math.ceil(iconSize * zoomSpanFactor) + 24;
+        return Math.ceil(iconSize * configuredZoomSpanFactor) + 24;
     }
 
     readonly property real dockWidth: {
@@ -455,54 +502,6 @@ PlasmoidItem {
             candidate = candidate.parent;
         }
         return null;
-    }
-
-    readonly property real panelBottomInset: {
-        if (!containmentItem) {
-            return 0;
-        }
-        try {
-            const p = containmentItem.mapFromItem(tasks, 0, tasks.height);
-            return Math.max(0, containmentItem.height - p.y);
-        } catch (e) {
-            return 0;
-        }
-    }
-
-    readonly property real panelTopInset: {
-        if (!containmentItem) {
-            return 0;
-        }
-        try {
-            const p = containmentItem.mapFromItem(tasks, 0, 0);
-            return Math.max(0, p.y);
-        } catch (e) {
-            return 0;
-        }
-    }
-
-    readonly property real panelLeftInset: {
-        if (!containmentItem) {
-            return 0;
-        }
-        try {
-            const p = containmentItem.mapFromItem(tasks, 0, 0);
-            return Math.max(0, p.x);
-        } catch (e) {
-            return 0;
-        }
-    }
-
-    readonly property real panelRightInset: {
-        if (!containmentItem) {
-            return 0;
-        }
-        try {
-            const p = containmentItem.mapFromItem(tasks, tasks.width, 0);
-            return Math.max(0, containmentItem.width - p.x);
-        } catch (e) {
-            return 0;
-        }
     }
 
     DockPanelWidgets {
@@ -920,17 +919,34 @@ PlasmoidItem {
             width: tasks.vertical ? tasks.capsuleThickness : taskList.width + panelWidgets.startPadding + panelWidgets.endPadding
             height: tasks.vertical ? taskList.height + panelWidgets.startPadding + panelWidgets.endPadding : tasks.capsuleThickness
 
+            readonly property bool fillsPanel: tasks.panelThickness > 0 && !!tasks.containmentItem
+            readonly property real panelCenterOffset: {
+                const containment = tasks.containmentItem;
+                if (!fillsPanel || !parent) {
+                    return 0;
+                }
+                const reversed = tasks.rotation === 180;
+                const panel = panelWidgets.sceneBounds(containment, false);
+                const layout = panelWidgets.sceneBounds(parent, reversed);
+                const offset = tasks.vertical ? panel.x - layout.x + (panel.width - layout.width) / 2
+                    : panel.y - layout.y + (panel.height - layout.height) / 2;
+                return reversed ? -offset : offset;
+            }
+
             anchors {
-                horizontalCenter: tasks.vertical ? undefined : parent.horizontalCenter
-                verticalCenter: tasks.vertical ? parent.verticalCenter : undefined
-                bottom: (!tasks.vertical && tasks.effectiveLocation !== PlasmaCore.Types.TopEdge) ? parent.bottom : undefined
-                bottomMargin: (!tasks.vertical && tasks.effectiveLocation !== PlasmaCore.Types.TopEdge) ? (tasks.elevation - tasks.panelBottomInset) : 0
-                top: (!tasks.vertical && tasks.effectiveLocation === PlasmaCore.Types.TopEdge) ? parent.top : undefined
-                topMargin: (!tasks.vertical && tasks.effectiveLocation === PlasmaCore.Types.TopEdge) ? (tasks.elevation - tasks.panelTopInset) : 0
-                left: (tasks.vertical && tasks.effectiveLocation === PlasmaCore.Types.LeftEdge) ? parent.left : undefined
-                leftMargin: (tasks.vertical && tasks.effectiveLocation === PlasmaCore.Types.LeftEdge) ? (tasks.elevation - tasks.panelLeftInset) : 0
-                right: (tasks.vertical && tasks.effectiveLocation === PlasmaCore.Types.RightEdge) ? parent.right : undefined
-                rightMargin: (tasks.vertical && tasks.effectiveLocation === PlasmaCore.Types.RightEdge) ? (tasks.elevation - tasks.panelRightInset) : 0
+                horizontalCenter: !tasks.vertical || tmf.fillsPanel ? parent.horizontalCenter : undefined
+                verticalCenter: tasks.vertical || tmf.fillsPanel ? parent.verticalCenter : undefined
+                alignWhenCentered: false
+                horizontalCenterOffset: tasks.vertical ? tmf.panelCenterOffset * (tmf.LayoutMirroring.enabled ? -1 : 1) : 0
+                verticalCenterOffset: tasks.vertical ? 0 : tmf.panelCenterOffset
+                bottom: !tmf.fillsPanel && !tasks.vertical && tasks.effectiveLocation !== PlasmaCore.Types.TopEdge ? parent.bottom : undefined
+                bottomMargin: tasks.capsuleElevation
+                top: !tmf.fillsPanel && !tasks.vertical && tasks.effectiveLocation === PlasmaCore.Types.TopEdge ? parent.top : undefined
+                topMargin: tasks.capsuleElevation
+                left: !tmf.fillsPanel && tasks.vertical && tasks.effectiveLocation === PlasmaCore.Types.LeftEdge ? parent.left : undefined
+                leftMargin: tasks.capsuleElevation
+                right: !tmf.fillsPanel && tasks.vertical && tasks.effectiveLocation === PlasmaCore.Types.RightEdge ? parent.right : undefined
+                rightMargin: tasks.capsuleElevation
             }
 
             // 程序坞支持纯色、透明、半透明、系统模糊和液态玻璃背景。
@@ -977,9 +993,10 @@ PlasmoidItem {
                 anchors.horizontalCenter: tasks.vertical ? parent.horizontalCenter : undefined
                 anchors.verticalCenter: tasks.vertical ? undefined : parent.verticalCenter
                 anchors.alignWhenCentered: false
-                anchors.horizontalCenterOffset: !tasks.vertical ? 0 : tasks.indicatorCenterOffset
+                anchors.horizontalCenterOffset: !tasks.vertical ? 0 : tasks.laneCenterOffset
                     * ((tasks.effectiveLocation === PlasmaCore.Types.LeftEdge) !== LayoutMirroring.enabled ? 1 : -1)
-                anchors.verticalCenterOffset: tasks.vertical ? 0 : tasks.indicatorCenterOffset
+                    * (tasks.rotation === 180 ? -1 : 1)
+                anchors.verticalCenterOffset: tasks.vertical ? 0 : tasks.laneCenterOffset
                     * (tasks.effectiveLocation === PlasmaCore.Types.TopEdge ? 1 : -1)
 
                 count: tasks.flowItems.length

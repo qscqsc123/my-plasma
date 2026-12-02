@@ -45,11 +45,12 @@ PlasmaCore.ToolTipArea {
 
     readonly property bool isTaskHovered: (!inPopup && (containsMouse || (taskHoverHandler && taskHoverHandler.hovered)))
 
-    readonly property real effectiveZoom: Math.max(0.0, zoomFactor)
-    readonly property real currentScale: 1.0 + ((tasksRoot ? tasksRoot.zoomMultiplier : 1.5) - 1.0) * effectiveZoom
-    readonly property real currentHoverLift: (tasksRoot ? tasksRoot.hoverElevation : 12) * effectiveZoom
+    readonly property real effectiveZoom: Math.max(0.0, Math.min(1.0, zoomFactor))
+    readonly property real appliedZoom: effectiveZoom * (tasksRoot?.hoverScale ?? 1)
+    readonly property real currentScale: 1.0 + ((tasksRoot ? tasksRoot.zoomMultiplier : 1.5) - 1.0) * appliedZoom
+    readonly property real currentHoverLift: (tasksRoot ? tasksRoot.hoverElevation : 12) * appliedZoom
     readonly property real extraSpan: (tasksRoot && !inPopup)
-        ? (tasksRoot.iconSize * (currentScale - 1.0) + (tasksRoot.iconSpacing * 0.5) * effectiveZoom)
+        ? (tasksRoot.iconSize * (currentScale - 1.0) + (tasksRoot.iconSpacing * 0.5) * appliedZoom)
         : 0.0
 
     readonly property bool isPinned: Boolean(model?.IsLauncher || model?.HasLauncher)
@@ -768,14 +769,20 @@ PlasmaCore.ToolTipArea {
     Loader {
         id: iconBox
 
-        anchors {
-            left: parent.left
-            leftMargin: adjustMargin(true, parent.width, taskFrame.margins.left)
-            top: parent.top
-            topMargin: adjustMargin(false, parent.height, taskFrame.margins.top)
-        }
+        readonly property bool standalone: !task.inPopup && (!label.visible || tasksRoot.iconsOnly)
+        x: !standalone ? adjustMargin(true, parent.width, taskFrame.margins.left)
+            : tasksRoot.vertical ? (tasksRoot.effectiveLocation === PlasmaCore.Types.LeftEdge ? 0 : parent.width - width)
+            : (parent.width - width) / 2 + (task.isDividerTask ? Math.round(task.dividerOffset / 2) * (task.dividerOnRight ? -1 : 1) : 0)
+        y: !standalone ? adjustMargin(false, parent.height, taskFrame.margins.top)
+            : tasksRoot.vertical ? (parent.height - height) / 2 + Math.round(task.dividerOffset / 2)
+            : tasksRoot.effectiveLocation === PlasmaCore.Types.TopEdge ? 0 : parent.height - height
 
-        width: task.inPopup ? Math.max(Kirigami.Units.iconSizes.sizeForLabels, Kirigami.Units.iconSizes.medium) : tasksRoot.iconSize
+        width: {
+            if (task.inPopup) {
+                return Math.max(Kirigami.Units.iconSizes.sizeForLabels, Kirigami.Units.iconSizes.medium);
+            }
+            return standalone ? Math.round(tasksRoot.iconSize * task.currentScale) : tasksRoot.iconSize;
+        }
         height: width
 
         asynchronous: true
@@ -808,41 +815,11 @@ PlasmaCore.ToolTipArea {
             source: task.model.decoration
         }
 
-        states: [
-            // Using a state transition avoids a binding loop between label.visible and
-            // the text label margin, which derives from the icon width.
-            // 使用状态转换，避免 label.visible 与由图标宽度决定的文本标签边距形成绑定循环。
-            State {
-                name: "standalone"
-                when: !label.visible && task.parent
-
-                AnchorChanges {
-                    target: iconBox
-                    anchors.left: (tasksRoot.vertical && tasksRoot.effectiveLocation === PlasmaCore.Types.LeftEdge) ? parent.left : undefined
-                    anchors.right: (tasksRoot.vertical && tasksRoot.effectiveLocation === PlasmaCore.Types.RightEdge) ? parent.right : undefined
-                    anchors.top: (!tasksRoot.vertical && tasksRoot.effectiveLocation === PlasmaCore.Types.TopEdge) ? parent.top : undefined
-                    anchors.bottom: (!tasksRoot.vertical && tasksRoot.effectiveLocation !== PlasmaCore.Types.TopEdge) ? parent.bottom : undefined
-                    anchors.horizontalCenter: tasksRoot.vertical ? undefined : parent.horizontalCenter
-                    anchors.verticalCenter: tasksRoot.vertical ? parent.verticalCenter : undefined
-                }
-
-                PropertyChanges {
-                    iconBox.anchors.leftMargin: 0
-                    iconBox.anchors.topMargin: 0
-                    iconBox.anchors.horizontalCenterOffset: (!tasksRoot.vertical && isDividerTask)
-                        ? Math.round(dividerOffset / 2) * (dividerOnRight ? -1 : 1) : 0
-                    iconBox.anchors.verticalCenterOffset: (tasksRoot.vertical && isDividerTask) ? Math.round(dividerOffset / 2) : 0
-                    iconBox.width: Math.round(tasksRoot.iconSize * task.currentScale)
-                    iconBox.height: Math.round(tasksRoot.iconSize * task.currentScale)
-                }
-            }
-        ]
-
         transform: [
             Translate {
                 id: bounceTranslate
-                x: 0
-                y: 0
+                x: tasksRoot.vertical ? task.visibleBounceOffset : 0
+                y: tasksRoot.vertical ? 0 : task.visibleBounceOffset
             },
             Translate {
                 id: hoverTranslate
@@ -865,23 +842,17 @@ PlasmaCore.ToolTipArea {
         testBounceTimer.restart();
     }
 
-    readonly property real bounceJumpHeight: Math.min(10, Math.max(6, Math.round(tasksRoot.iconSize * 0.18)))
-    readonly property real bounceReboundHeight: Math.max(2, Math.round(bounceJumpHeight * 0.3))
-
-    readonly property real bounceOffset: {
-        if (!tasksRoot.vertical) {
-            return tasksRoot.effectiveLocation === PlasmaCore.Types.TopEdge ? bounceJumpHeight : -bounceJumpHeight;
-        } else {
-            return tasksRoot.effectiveLocation === PlasmaCore.Types.LeftEdge ? bounceJumpHeight : -bounceJumpHeight;
-        }
-    }
-
-    readonly property real bounceReboundOffset: {
-        if (!tasksRoot.vertical) {
-            return tasksRoot.effectiveLocation === PlasmaCore.Types.TopEdge ? bounceReboundHeight : -bounceReboundHeight;
-        } else {
-            return tasksRoot.effectiveLocation === PlasmaCore.Types.LeftEdge ? bounceReboundHeight : -bounceReboundHeight;
-        }
+    readonly property real bounceJumpHeight: tasksRoot.bounceHeight
+    readonly property real bounceReboundHeight: bounceJumpHeight * 0.3
+    property real bounceTravel: 0
+    // Share the available space with the enlarged icon when the two animations overlap.
+    // 弹跳和悬停同时发生时，与放大的图标共用窗口内剩余的空间。
+    readonly property real visibleBounceOffset: {
+        const enlarged = Math.round(tasksRoot.iconSize * currentScale) - tasksRoot.iconSize;
+        const limit = Math.max(0, tasksRoot.inwardAnimationRoom - enlarged - currentHoverLift);
+        const direction = tasksRoot.effectiveLocation === PlasmaCore.Types.TopEdge
+            || tasksRoot.effectiveLocation === PlasmaCore.Types.LeftEdge ? 1 : -1;
+        return direction * Math.min(bounceTravel, limit);
     }
 
     SequentialAnimation {
@@ -892,17 +863,17 @@ PlasmaCore.ToolTipArea {
         // Ascend to peak
         // 上升至最高点。
         NumberAnimation {
-            target: bounceTranslate
-            property: tasksRoot.vertical ? "x" : "y"
-            to: task.bounceOffset
+            target: task
+            property: "bounceTravel"
+            to: task.bounceJumpHeight
             duration: 220
             easing.type: Easing.OutCubic
         }
         // Descend to base
         // 回落至基线。
         NumberAnimation {
-            target: bounceTranslate
-            property: tasksRoot.vertical ? "x" : "y"
+            target: task
+            property: "bounceTravel"
             to: 0
             duration: 200
             easing.type: Easing.InQuad
@@ -910,17 +881,17 @@ PlasmaCore.ToolTipArea {
         // Elastic rebound
         // 弹性回弹。
         NumberAnimation {
-            target: bounceTranslate
-            property: tasksRoot.vertical ? "x" : "y"
-            to: task.bounceReboundOffset
+            target: task
+            property: "bounceTravel"
+            to: task.bounceReboundHeight
             duration: 110
             easing.type: Easing.OutQuad
         }
         // Settle back to base
         // 回到基线并稳定下来。
         NumberAnimation {
-            target: bounceTranslate
-            property: tasksRoot.vertical ? "x" : "y"
+            target: task
+            property: "bounceTravel"
             to: 0
             duration: 100
             easing.type: Easing.InQuad
@@ -933,8 +904,7 @@ PlasmaCore.ToolTipArea {
 
         onRunningChanged: {
             if (!running) {
-                bounceTranslate.x = 0;
-                bounceTranslate.y = 0;
+                task.bounceTravel = 0;
             }
         }
     }
@@ -961,15 +931,14 @@ PlasmaCore.ToolTipArea {
             y: bounceTranslate.y + hoverTranslate.y
         }
 
-        anchors {
-            horizontalCenter: tasksRoot.vertical ? undefined : iconBox.horizontalCenter
-            verticalCenter: tasksRoot.vertical ? iconBox.verticalCenter : undefined
-            top: !tasksRoot.vertical && tasksRoot.effectiveLocation !== PlasmaCore.Types.TopEdge ? iconBox.bottom : undefined
-            bottom: !tasksRoot.vertical && tasksRoot.effectiveLocation === PlasmaCore.Types.TopEdge ? iconBox.top : undefined
-            right: tasksRoot.vertical && tasksRoot.effectiveLocation === PlasmaCore.Types.LeftEdge ? iconBox.left : undefined
-            left: tasksRoot.vertical && tasksRoot.effectiveLocation === PlasmaCore.Types.RightEdge ? iconBox.right : undefined
-            margins: tasksRoot.runningIndicatorGap
-        }
+        x: !tasksRoot.vertical ? iconBox.x + (iconBox.width - width) / 2
+            : tasksRoot.effectiveLocation === PlasmaCore.Types.LeftEdge
+                ? iconBox.x - width - tasksRoot.runningIndicatorGap
+                : iconBox.x + iconBox.width + tasksRoot.runningIndicatorGap
+        y: tasksRoot.vertical ? iconBox.y + (iconBox.height - height) / 2
+            : tasksRoot.effectiveLocation === PlasmaCore.Types.TopEdge
+                ? iconBox.y - height - tasksRoot.runningIndicatorGap
+                : iconBox.y + iconBox.height + tasksRoot.runningIndicatorGap
     }
 
     Rectangle {

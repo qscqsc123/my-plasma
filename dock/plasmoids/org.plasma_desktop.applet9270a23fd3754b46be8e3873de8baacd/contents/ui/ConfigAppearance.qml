@@ -99,11 +99,16 @@ KCMUtils.SimpleKCM {
 
         QQC2.SpinBox {
             id: iconSizeSpinBox
-            Kirigami.FormData.label: i18nc("@label:spinbox", "图标大小（像素）：")
+            Kirigami.FormData.label: i18nc("@label:spinbox", "图标基准大小（像素）：")
             from: 24
             to: 256
             stepSize: 4
             value: Plasmoid.configuration.iconSize || 48
+        }
+
+        QQC2.Label {
+            text: i18n("停靠在面板时，图标会随面板厚度放大或缩小。")
+            wrapMode: Text.WordWrap
         }
 
         QQC2.SpinBox {
@@ -390,7 +395,7 @@ KCMUtils.SimpleKCM {
         QQC2.CheckBox {
             id: autoAdjustPanelThicknessCheckBox
             Kirigami.FormData.label: i18nc("@label:checkbox", "面板厚度：")
-            text: i18nc("@option:check", "自动调整面板厚度以适应程序坞")
+            text: i18nc("@option:check", "更改程序坞外观时自动增加面板厚度")
             checked: Plasmoid.configuration.autoAdjustPanelThickness !== undefined ? Plasmoid.configuration.autoAdjustPanelThickness : true
         }
 

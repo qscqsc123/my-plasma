@@ -8,7 +8,9 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.extras as PlasmaExtras
+import org.kde.plasma.shell as PlasmaShell
 import org.kde.plasma.plasmoid
+import org.kde.taskmanager as TaskManager
 
 Item {
     id: group
@@ -205,6 +207,15 @@ Item {
         let right = base.x + base.width;
         let top = base.y;
         let bottom = base.y + base.height;
+        if (dock.panelThickness > 0 && panel) {
+            if (dock.vertical) {
+                left = panel.Kirigami.ScenePosition.x;
+                right = left + dock.panelThickness;
+            } else {
+                top = panel.Kirigami.ScenePosition.y;
+                bottom = top + dock.panelThickness;
+            }
+        }
         for (const slot of outsideSlots) {
             const bounds = sceneBounds(slot, false);
             const beforeDock = slot.appletIndex < (dockSlot?.appletIndex ?? 0);
@@ -232,6 +243,62 @@ Item {
         }
         return Qt.rect(left - host.Kirigami.ScenePosition.x, top - host.Kirigami.ScenePosition.y,
             right - left, bottom - top);
+    }
+
+    // Override just the overlap test, not Plasma's timer or screen-edge reveal behavior.
+    // 只替换重叠判定，沿用 Plasma 的防闪烁计时和屏幕边缘唤出逻辑。
+    readonly property Item panelViewItem: {
+        const item = dedicatedPanel ? panel?.parent?.parent : null;
+        // Check for the property without subscribing to the value we replace below.
+        // 只检查属性是否存在，不依赖下方绑定会改写的属性值。
+        return item && item.containment === panel && typeof item.touchingWindowDirectChanged === "function" ? item : null;
+    }
+    readonly property bool useCapsuleDodge: !!panelViewItem && !dock.shouldShrinkToZero
+        && dock.panelWindow?.visibilityMode === PlasmaShell.Panel.DodgeWindows
+
+    Loader {
+        id: dodgeDetector
+        active: group.useCapsuleDodge
+        sourceComponent: Component {
+            TaskManager.TasksModel {
+                filterByCurrentVirtualDesktop: true
+                filterByActivity: true
+                filterHidden: true
+                filterMinimized: true
+                filterByRegion: TaskManager.RegionFilterMode.Intersect
+                groupMode: TaskManager.TasksModel.GroupDisabled
+                screenGeometry: Plasmoid.containment.screenGeometry
+                activity: activityInfo.currentActivity
+
+                property TaskManager.ActivityInfo activityInfo: TaskManager.ActivityInfo {}
+
+                Binding on regionGeometry {
+                    delayed: true
+                    value: {
+                        const window = group.dock.panelWindow;
+                        if (!window) {
+                            return Qt.rect(0, 0, 0, 0);
+                        }
+                        const host = group.backgroundHost;
+                        const bounds = host ? group.backgroundRect : group.sceneBounds(group.capsule, group.dock.rotation === 180);
+                        const offset = host?.Kirigami.ScenePosition;
+                        const x = window.x + (offset?.x ?? 0) + bounds.x;
+                        const y = window.y + (offset?.y ?? 0) + bounds.y;
+                        return Qt.rect(Math.round(x), Math.round(y),
+                            Math.round(x + bounds.width) - Math.round(x),
+                            Math.round(y + bounds.height) - Math.round(y));
+                    }
+                }
+            }
+        }
+    }
+
+    Binding {
+        target: group.panelViewItem
+        property: "touchingWindowDirect"
+        when: group.useCapsuleDodge && dodgeDetector.item !== null
+        delayed: true
+        value: (dodgeDetector.item?.count ?? 0) > 0
     }
 
     // Keep the native edit actions and drag handles. Their background fills are
