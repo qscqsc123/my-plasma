@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QJsonObject>
+#include <QList>
 #include <QRegularExpression>
 #include <QString>
 #include <QStringList>
@@ -198,6 +199,8 @@ public:
     bool replace(const WindowMatcher &previous, const WindowMatcher &matcher,
                  const PanelGeometry &, OverlayMode overlayMode = OverlayMode::Cover);
     bool remove(const WindowMatcher &);
+    QList<WindowMatcher> hiddenRules() const;
+    bool restoreHiddenRule(const WindowMatcher &);
 
     QString path() const { return m_path; }
     int count() const { return m_rules.size(); }

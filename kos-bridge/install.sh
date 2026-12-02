@@ -14,8 +14,8 @@ if (( EUID == 0 )); then
     exit 1
 fi
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-plugin=kwin/effects/plugins/kos_bridge.so
-staged=$root/.stage/lib/qt6/plugins/$plugin
+plugins=(kwin/effects/plugins/kos_bridge.so kwin/effects/configs/kos_bridge_config.so)
+stage_dir=$root/.stage/lib/qt6/plugins
 
 if [[ ${1:-} != --stage-only ]]; then
     plugin_dir=''
@@ -33,17 +33,23 @@ if [[ ${1:-} != --install-staged ]]; then
     done
     cmake -S "$root" -B "$root/.build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DKDE_INSTALL_PLUGINDIR=lib/qt6/plugins -DBUILD_TESTING=OFF -DKOS_BRIDGE_BUILD_TESTS=OFF
-    cmake --build "$root/.build" --target kos_bridge
+    cmake --build "$root/.build" --target kos_bridge kos_bridge_config
     cmake --install "$root/.build" --prefix "$root/.stage" --component kwin_plugins
 fi
-[[ -f $staged ]] || { printf '找不到编译产物，请先运行 bash install.sh --stage-only。\n' >&2; exit 1; }
+for plugin in "${plugins[@]}"; do
+    [[ -f $stage_dir/$plugin ]] || { printf '缺少编译产物 %s，请先运行 bash install.sh --stage-only。\n' "$plugin" >&2; exit 1; }
+done
 if [[ ${1:-} == --stage-only ]]; then
-    printf '已编译：%s\n' "$staged"
+    printf '已编译：%s\n' "${plugins[@]/#/$stage_dir/}"
     exit 0
 fi
 
-destination=$plugin_dir/$plugin
-if ! cmp -s -- "$staged" "$destination"; then
+for plugin in "${plugins[@]}"; do
+    staged=$stage_dir/$plugin
+    destination=$plugin_dir/$plugin
+    if cmp -s -- "$staged" "$destination"; then
+        continue
+    fi
     command -v sudo >/dev/null || { printf '系统安装需要 sudo。\n' >&2; exit 1; }
     # 把新文件放到同一目录再替换，已加载旧插件的 KWin 继续使用原文件。
     # Stage the new file in the same directory before replacing the old one so KWin can keep using the file it already loaded.
@@ -56,7 +62,5 @@ if ! cmp -s -- "$staged" "$destination"; then
         install -m 755 -- "$1" "$pending"
         mv -fT -- "$pending" "$2"
     ' bash "$staged" "$destination"
-else
-    printf 'KOS Bridge 已是当前版本。\n'
-fi
+done
 printf 'KOS Bridge 已安装。注销并重新登录后，在「系统设置 → 桌面特效」启用 KOS Bridge。\n'

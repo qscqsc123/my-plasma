@@ -847,7 +847,9 @@ bool WindowRuleStore::replace(const WindowMatcher &previous,
         m_rules.removeLast();
     }
 
-    return write();
+    if (write()) return true;
+    load();
+    return false;
 }
 
 bool WindowRuleStore::remove(const WindowMatcher &matcher)
@@ -866,7 +868,35 @@ bool WindowRuleStore::remove(const WindowMatcher &matcher)
     if (!removed) {
         return true;
     }
-    return write();
+    if (write()) return true;
+    load();
+    return false;
+}
+
+QList<WindowMatcher> WindowRuleStore::hiddenRules() const
+{
+    QList<WindowMatcher> result;
+    for (const GeometryRule &rule : m_rules) {
+        if (rule.overlayMode == OverlayMode::Hidden) result.append(rule.matcher);
+    }
+    return result;
+}
+
+bool WindowRuleStore::restoreHiddenRule(const WindowMatcher &matcher)
+{
+    load();
+    const auto key = matcher.canonicalKey();
+    bool changed = false;
+    for (GeometryRule &rule : m_rules) {
+        if (rule.overlayMode == OverlayMode::Hidden && rule.matcher.canonicalKey() == key) {
+            rule.overlayMode = OverlayMode::Cover;
+            changed = true;
+        }
+    }
+    if (!changed) return false;
+    if (write()) return true;
+    load();
+    return false;
 }
 
 bool WindowRuleStore::write()
@@ -890,10 +920,6 @@ bool WindowRuleStore::write()
     // produce the same bytes and the comparison below means something.
     // 使用缩进格式，且 QJsonObject 的键始终有序，因此相同规则会产生相同字节，可直接进行下方的比较。
     const QByteArray bytes = QJsonDocument(root).toJson(QJsonDocument::Indented);
-    if (bytes == m_lastWritten) {
-        return true;
-    }
-
     const QFileInfo info(m_path);
     if (!QDir().mkpath(info.absolutePath())) {
         qWarning() << "KOS: could not create" << info.absolutePath();
@@ -905,6 +931,19 @@ bool WindowRuleStore::write()
         qWarning() << "KOS: rules file is locked by another writer:" << m_path;
         return false;
     }
+
+    // System Settings and KWin can both write the rules. Reject stale snapshots under the same lock.
+    // 系统设置和 KWin 都可能写入规则。在同一把锁内拒绝保存过期快照。
+    QFile current(m_path);
+    if (current.exists() || !m_lastWritten.isEmpty()) {
+        if (!current.open(QIODevice::ReadOnly) || current.size() != m_lastWritten.size()
+            || current.read(m_lastWritten.size() + 1) != m_lastWritten) {
+            qWarning() << "KOS: window button rules changed on disk:" << m_path;
+            return false;
+        }
+        current.close();
+    }
+    if (bytes == m_lastWritten) return true;
 
     // Written through a temporary file: the compositor can be killed at any
     // point, and a half-written rules file would be read back as a syntax error

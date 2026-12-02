@@ -25,7 +25,7 @@ find_package(KDecoration3 REQUIRED)
 # To read which decoration KWin is configured to use out of kwinrc. Nothing else
 # in the plugin uses KConfig.
 # 从 kwinrc 读取 KWin 配置的窗口装饰。插件的其他部分都不使用 KConfig。
-find_package(KF6 REQUIRED COMPONENTS Config)
+find_package(KF6 REQUIRED COMPONENTS Config CoreAddons KCMUtils)
 find_package(WaylandScanner REQUIRED)
 find_package(Wayland REQUIRED COMPONENTS Server)
 ecm_add_wayland_server_protocol(controls_protocol
@@ -71,6 +71,15 @@ target_link_libraries(kos_bridge PRIVATE
     KDecoration3::KDecoration
 )
 target_include_directories(kos_bridge PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+
+add_library(kos_bridge_config MODULE
+    bridgeconfig.cpp
+    windowbuttons/windowrules.cpp
+    windowbuttons/panelgeometry.cpp
+    windowappearance/contour.cpp)
+target_link_libraries(kos_bridge_config PRIVATE KF6::CoreAddons KF6::KCMUtils Qt6::Widgets Qt6::DBus)
+install(TARGETS kos_bridge_config DESTINATION ${KDE_INSTALL_PLUGINDIR}/kwin/effects/configs
+    COMPONENT kwin_plugins)
 
 # Detect signatures from the installed headers, including distro backports.
 # 根据已安装的头文件检测签名，也兼容发行版的反向移植版本。

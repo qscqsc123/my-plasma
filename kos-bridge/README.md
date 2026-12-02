@@ -7,7 +7,7 @@
 Arch Linux 上，先补齐编译依赖（其他发行版请安装对应的开发包）：
 
 ```sh
-sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules vulkan-headers kwin kdecoration qt6-base kconfig wayland libepoxy libxcb
+sudo pacman -S --needed base-devel cmake ninja extra-cmake-modules vulkan-headers kwin kdecoration qt6-base kconfig kcoreaddons kcmutils wayland libepoxy libxcb
 ```
 
 在本目录运行：
@@ -43,6 +43,10 @@ Bridge 可以单独安装。默认的按钮覆盖跟随 KOS 窗口装饰。如�
 3. 按 **Enter** 保存，或按 **Esc** 放弃本次调整。
 
 保存的位置和尺寸会写入 `~/.local/share/kos/window-buttons-rules.json`，下次打开匹配的窗口时继续使用。也可以在 `~/.config/kos/window-buttons.json` 手写个人规则。换机时，这两处个人文件都能随 Konsave 迁移。 [Konsave 迁移步骤](../README.md#用-konsave-搬现有布局)
+
+### 恢复隐藏的按钮
+
+打开「系统设置 → 桌面特效」，点击 **KOS Bridge** 旁的配置按钮。在「已隐藏的窗口按钮」中选中对应应用或窗口，再点 **恢复选中的按钮**。恢复会立即保存，沿用之前的位置和尺寸。
 
 ### 自动纠偏
 

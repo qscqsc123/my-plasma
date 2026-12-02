@@ -1437,6 +1437,35 @@ void testIndependentBackground()
     CHECK(resolved.coverage == saved.coverage); // Reactivating restores the cover. / 重新激活时恢复覆盖层。
 }
 
+void testRestoreHiddenRule()
+{
+    removeRulesFile();
+    WindowRuleStore running;
+    const auto magpie = classMatcher(QStringLiteral("magpie"));
+    const auto other = classMatcher(QStringLiteral("other"));
+    PanelGeometry geometry;
+    geometry.offset = {10, 12};
+    geometry.buttonSpacing = 20;
+    CHECK(running.store(magpie, geometry, OverlayMode::Hidden));
+    CHECK(running.store(other, PanelGeometry{}, OverlayMode::Hidden));
+
+    WindowRuleStore settings;
+    CHECK(settings.hiddenRules().size() == 2);
+    CHECK(settings.restoreHiddenRule(magpie));
+    CHECK(settings.hiddenRules().size() == 1);
+    CHECK(settings.hiddenRules().front().canonicalKey() == other.canonicalKey());
+    CHECK(!settings.restoreHiddenRule(magpie));
+
+    CHECK(!running.store(other, geometry, OverlayMode::Transparent));
+    GeometryRule restored;
+    CHECK(running.foundRule(query(magpie.className), &restored));
+    CHECK(restored.overlayMode == OverlayMode::Cover);
+    CHECK(sameGeometry(restored.geometry, geometry));
+    CHECK(running.foundRule(query(other.className), &restored));
+    CHECK(restored.overlayMode == OverlayMode::Hidden);
+    removeRulesFile();
+}
+
 void testOverlayModesAndScopes()
 {
     removeRulesFile();
@@ -2000,6 +2029,7 @@ int main(int argc, char **argv)
     testStore();
     testIndependentBackground();
     testOverlayModesAndScopes();
+    testRestoreHiddenRule();
     testAdjustBar();
     testAdjustScopeResolution();
     testCaptionTransitionsAndAdaptation();
