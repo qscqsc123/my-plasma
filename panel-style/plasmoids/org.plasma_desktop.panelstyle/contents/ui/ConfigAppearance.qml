@@ -2,12 +2,18 @@
 // 顶栏配置界面：面板圆角、任务样式、托盘尺寸和收纳开关。
 // Top panel settings for corner rounding, task style, tray size, and the collection toggle.
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Controls as Controls
+import QtQuick.Dialogs as QtDialogs
 import org.kde.kcmutils as KCM
 import org.kde.kirigami as Kirigami
 
 KCM.SimpleKCM {
+    id: root
+
     property alias cfg_customBackground: customBackground.checked
+    property alias cfg_useCustomBackgroundColor: customColor.checked
+    property color cfg_backgroundColor
     property alias cfg_glassBackground: glassBackground.checked
     property alias cfg_liquidGlassEnabled: liquidGlass.checked
     property alias cfg_liquidGlassBlur: glassBlur.checked
@@ -55,6 +61,43 @@ KCM.SimpleKCM {
             id: glassBlur
             text: i18n("使用系统背景模糊")
             enabled: liquidGlass.enabled && liquidGlass.checked
+        }
+
+        Controls.CheckBox {
+            id: customColor
+            text: i18n("自定义背景颜色")
+            enabled: customBackground.checked
+        }
+
+        RowLayout {
+            visible: customColor.checked
+            enabled: customColor.enabled
+            Kirigami.FormData.label: i18n("背景颜色：")
+            spacing: Kirigami.Units.smallSpacing
+
+            Rectangle {
+                width: Kirigami.Units.gridUnit * 1.5
+                height: width
+                radius: Kirigami.Units.smallSpacing
+                color: root.cfg_backgroundColor
+                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.25)
+                border.width: 1
+            }
+
+            Controls.Button {
+                text: i18nc("@action:button", "选择颜色…")
+                icon.name: "color-picker"
+                onClicked: {
+                    bgColorDialog.selectedColor = root.cfg_backgroundColor;
+                    bgColorDialog.open();
+                }
+            }
+
+            QtDialogs.ColorDialog {
+                id: bgColorDialog
+                title: i18nc("@title:window", "选择背景颜色")
+                onAccepted: root.cfg_backgroundColor = selectedColor
+            }
         }
 
         Controls.SpinBox {

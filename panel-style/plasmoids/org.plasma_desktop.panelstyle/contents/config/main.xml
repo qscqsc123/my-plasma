@@ -4,6 +4,8 @@
 <kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
     <group name="General">
         <entry name="customBackground" type="Bool"><default>true</default></entry>
+        <entry name="useCustomBackgroundColor" type="Bool"><default>false</default></entry>
+        <entry name="backgroundColor" type="Color"><default>#f5f7ff</default></entry>
         <entry name="glassBackground" type="Bool"><default>false</default></entry>
         <entry name="liquidGlassEnabled" type="Bool"><default>false</default></entry>
         <entry name="liquidGlassBlur" type="Bool"><default>true</default></entry>

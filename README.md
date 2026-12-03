@@ -6,6 +6,8 @@
 
 在项目根目录用普通用户运行 `bash install_all_plugin.sh`。它会安装缺少的组件、更新有变化的组件，沿用当前面板布局。
 
+已有安装时，可运行 `bash updata_all_plugin.sh`，用当前源码升级这四个组件。
+
 - **编译依赖**在 Arch Linux 上会先检查，缺少时会通过 `sudo pacman` 补装。其他发行版请先装对应的开发包。如果提供了自定义 CMake SDK 路径，脚本会使用该环境编译。
 - **Dock 和面板样式**有更新时，脚本会先停 Plasma Shell，备份布局再更新，最后自动恢复 Shell。顶栏和 Dock 会暂时消失。若 Shell 由其他方式启动，按提示先手动停止，再重跑脚本。
 - **两个 KOS 插件**先编译，再通过 `sudo` 安装。装完注销并重新登录，KWin 才会加载新版。初次安装请到系统设置启用 KOS Bridge 并选择 KOS 窗口装饰。
@@ -36,9 +38,9 @@ Dock 和面板样式不需要 `sudo`。两个 KOS 插件可以分别编译、安
 | [`.gitignore`](.gitignore) | 告诉 Git 不提交 `.build/`、`.stage/` 等编译产物，不影响安装。 |
 | [`LICENSE`](LICENSE) | 项目的 GPL v2 许可证原文；第三方组件随附的许可证也要保留。 |
 | [`install_all_plugin.sh`](install_all_plugin.sh) | 一次安装或更新四个组件，沿用现有桌面布局。 |
+| [`updata_all_plugin.sh`](updata_all_plugin.sh) | 升级入口，调用全量安装器更新四个组件。 |
 | [`init-desktop.sh`](init-desktop.sh) | 补装布局所需的 Plasma 小组件，然后创建默认顶栏和 Dock。已安装的包直接沿用。 |
 | [`current-desktop.js`](current-desktop.js) | 默认布局的定义：主屏顶栏、底部 Dock、固定图标顺序和托盘收纳。由初始化脚本交给 Plasma 执行，不用手动运行。 |
-| [`test-init-desktop.sh`](test-init-desktop.sh) | 开发用自检。在临时 Wayland 会话验证组件安装、预设和重启后是否保留布局，不改当前桌面。普通安装用不到。 |
 
 ## 换机：选一种方式
 
@@ -78,7 +80,3 @@ Konsave 能搬面板、Dock 图标顺序、托盘设置和用户目录下的小�
 初始化会打印备份路径，通常在 `~/.local/state/my-plasma/before-init.*`。保持终端打开，用 `systemctl --user stop plasma-plasmashell.service` 停止 Shell，把备份里的 `plasma-org.kde.plasma.desktop-appletsrc` 和 `plasmashellrc` **一起**复制回 `${XDG_CONFIG_HOME:-$HOME/.config}`。备份中原本没有的文件，应移除初始化生成的对应文件。最后用 `systemctl --user start plasma-plasmashell.service` 启动 Shell；没有这个服务时，按发行版的方法停止和启动 Shell。
 
 如果用过 `--with-kwin`（备份中 `window-appearance-managed` 为 `true`），还可以按相同方式恢复 `kwinrc`，再重新登录。恢复只改配置，不卸载组件。
-
-## 开发自检
-
-在项目根目录运行 `bash test-init-desktop.sh --components`。已安装两个 KOS 插件时可加 `--with-kwin` 一起验证。

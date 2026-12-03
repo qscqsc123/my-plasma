@@ -24,14 +24,14 @@ KCMUtils.SimpleKCM {
     readonly property bool blurPluginAvailable: Qt.createComponent("BlurAreaBridge.qml").status === Component.Ready
     readonly property bool liquidGlass: containerBackgroundTypeComboBox.currentIndex === 4
     readonly property bool systemBlur: containerBackgroundTypeComboBox.currentIndex === 3
-    readonly property bool nativeBlurAvailable: Plasmoid.containment?.containmentType === PlasmaCore.Containment.Panel
-        && Qt.createComponent("DockNativeBlurMask.qml").status === Component.Ready
-    readonly property bool plasmoidVertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
-    readonly property bool iconOnly: true
+    readonly property bool inPanel: Plasmoid.containment?.containmentType === PlasmaCore.Containment.Panel
+        || Plasmoid.containment?.containmentType === PlasmaCore.Containment.CustomPanel
+    readonly property bool nativePanelAvailable: inPanel && Qt.createComponent("DockNativePanel.qml").status === Component.Ready
 
     property alias cfg_iconSize: iconSizeSpinBox.value
     property alias cfg_iconSpacing: iconSpacingSpinBox.value
     property alias cfg_elevation: elevationSpinBox.value
+    property alias cfg_screenEdgeDistance: screenEdgeDistanceSpinBox.value
     property alias cfg_horizontalPadding: horizontalPaddingSpinBox.value
     property alias cfg_verticalPadding: verticalPaddingSpinBox.value
 
@@ -43,6 +43,7 @@ KCMUtils.SimpleKCM {
 
     property alias cfg_containerBackgroundType: containerBackgroundTypeComboBox.currentIndex
     property color cfg_containerBackgroundColor: Plasmoid.configuration.containerBackgroundColor || "#202024"
+    property alias cfg_useCustomBackgroundColor: customColor.checked
     property real cfg_blurOpacity: Plasmoid.configuration.blurOpacity !== undefined ? Plasmoid.configuration.blurOpacity : 0.35
     property alias cfg_liquidGlassBlur: glassBlur.checked
     property alias cfg_liquidGlassHighlight: glassHighlight.value
@@ -55,7 +56,6 @@ KCMUtils.SimpleKCM {
     property color cfg_runningIndicatorColor: Plasmoid.configuration.runningIndicatorColor || "#2689c7"
     property color cfg_dockSeparatorColor: Plasmoid.configuration.dockSeparatorColor || "#808080"
     property alias cfg_showUnpinnedApps: showUnpinnedApps.checked
-    property alias cfg_autoAdjustPanelThickness: autoAdjustPanelThicknessCheckBox.checked
 
     onCfg_zoomMultiplierChanged: {
         zoomMultiplierSpinBox.value = Math.round(cfg_zoomMultiplier * 10);
@@ -78,7 +78,6 @@ KCMUtils.SimpleKCM {
 
     // 保留旧版配置字段的绑定，以便继续读取已保存的设置。
     // Keep bindings for legacy configuration fields so saved settings can still be read.
-    property alias cfg_fill: fill.checked
     property alias cfg_maxStripes: maxStripes.value
     property alias cfg_forceStripes: forceStripes.checked
     property alias cfg_taskMaxWidth: taskMaxWidth.currentIndex
@@ -111,7 +110,8 @@ KCMUtils.SimpleKCM {
         }
 
         QQC2.Label {
-            text: i18n("停靠在面板时，图标会随面板厚度放大或缩小。")
+            visible: root.inPanel
+            text: i18n("面板厚度在 Plasma 面板设置中调整，图标大小和留白会在现有厚度内缩放。")
             wrapMode: Text.WordWrap
         }
 
@@ -125,8 +125,25 @@ KCMUtils.SimpleKCM {
         }
 
         QQC2.SpinBox {
+            id: screenEdgeDistanceSpinBox
+            readonly property string themeText: i18n("跟随主题")
+            visible: root.nativePanelAvailable && Plasmoid.containment?.pluginName === "org.plasma_desktop.dockcontainment"
+            Kirigami.FormData.label: i18nc("@label:spinbox", "Dock 离边距离（像素）：")
+            from: -1
+            to: 64
+            editable: true
+            value: Plasmoid.configuration.screenEdgeDistance ?? -1
+            textFromValue: (value, locale) => value < 0 ? themeText : Number(value).toLocaleString(locale, "f", 0)
+            valueFromText: (text, locale) => text === themeText ? -1 : Number.fromLocaleString(locale, text)
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.text: i18n("设置浮动面板中 Dock 胶囊与屏幕边缘的距离。设为 -1 可恢复主题间距。")
+        }
+
+        QQC2.SpinBox {
             id: elevationSpinBox
-            Kirigami.FormData.label: i18nc("@label:spinbox", "程序坞离边距离（像素）：")
+            Kirigami.FormData.label: root.inPanel
+                ? i18nc("@label:spinbox", "靠屏幕边缘一侧的额外留白（像素）：")
+                : i18nc("@label:spinbox", "程序坞离边距离（像素）：")
             from: 0
             to: 64
             stepSize: 1
@@ -151,11 +168,6 @@ KCMUtils.SimpleKCM {
             value: Plasmoid.configuration.verticalPadding ?? 0
             QQC2.ToolTip.visible: hovered
             QQC2.ToolTip.text: i18nc("@info:tooltip", "基础内边距为 4 像素，最终内边距为 4 加上此处设置值。")
-        }
-
-        QQC2.CheckBox {
-            id: fill
-            text: i18nc("@option:check section General", "填满面板剩余空间")
         }
 
         // 启用图标缩放后才显示倍率和影响范围。
@@ -251,9 +263,22 @@ KCMUtils.SimpleKCM {
             Layout.fillWidth: true
         }
 
+        QQC2.CheckBox {
+            id: glassBlur
+            visible: root.liquidGlass
+            enabled: root.nativePanelAvailable
+            text: i18n("使用系统背景模糊")
+        }
+
+        QQC2.CheckBox {
+            id: customColor
+            visible: root.liquidGlass
+            text: i18n("自定义背景颜色")
+        }
+
         RowLayout {
-            visible: containerBackgroundTypeComboBox.currentIndex === 0 || containerBackgroundTypeComboBox.currentIndex === 2 || containerBackgroundTypeComboBox.currentIndex === 3
-            Kirigami.FormData.label: i18nc("@label", "背景颜色：")
+            visible: containerBackgroundTypeComboBox.currentIndex !== 1 && (!root.liquidGlass || customColor.checked)
+            Kirigami.FormData.label: i18n("背景颜色：")
             spacing: Kirigami.Units.smallSpacing
 
             Rectangle {
@@ -261,31 +286,26 @@ KCMUtils.SimpleKCM {
                 height: Kirigami.Units.gridUnit * 1.5
                 radius: Kirigami.Units.smallSpacing
                 color: root.cfg_containerBackgroundColor
-                border.color: Kirigami.Theme.separatorColor
+                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.25)
                 border.width: 1
             }
 
             QQC2.Button {
                 text: i18nc("@action:button", "选择颜色…")
                 icon.name: "color-picker"
-                onClicked: bgColorDialog.open()
+                onClicked: {
+                    bgColorDialog.selectedColor = root.cfg_containerBackgroundColor;
+                    bgColorDialog.open();
+                }
             }
 
             QtDialogs.ColorDialog {
                 id: bgColorDialog
                 title: i18nc("@title:window", "选择背景颜色")
-                selectedColor: root.cfg_containerBackgroundColor
                 onAccepted: {
                     root.cfg_containerBackgroundColor = selectedColor;
                 }
             }
-        }
-
-        QQC2.CheckBox {
-            id: glassBlur
-            visible: root.liquidGlass
-            enabled: root.nativeBlurAvailable
-            text: i18n("使用系统背景模糊")
         }
 
         QQC2.SpinBox {
@@ -394,7 +414,7 @@ KCMUtils.SimpleKCM {
                 height: Kirigami.Units.gridUnit * 1.5
                 radius: Kirigami.Units.smallSpacing
                 color: root.cfg_containerBorderColor
-                border.color: Kirigami.Theme.separatorColor
+                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.25)
                 border.width: 1
             }
 
@@ -412,13 +432,6 @@ KCMUtils.SimpleKCM {
                     root.cfg_containerBorderColor = selectedColor;
                 }
             }
-        }
-
-        QQC2.CheckBox {
-            id: autoAdjustPanelThicknessCheckBox
-            Kirigami.FormData.label: i18nc("@label:checkbox", "面板厚度：")
-            text: i18nc("@option:check", "更改程序坞外观时自动增加面板厚度")
-            checked: Plasmoid.configuration.autoAdjustPanelThickness !== undefined ? Plasmoid.configuration.autoAdjustPanelThickness : true
         }
 
         // 音频控件依赖 Plasma 音频模块。

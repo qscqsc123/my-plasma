@@ -92,9 +92,12 @@ PlasmoidItem {
         readonly property real opacityFraction: Plasmoid.configuration.backgroundOpacity / 100
         readonly property bool legacyGlass: !style.liquidGlass && Plasmoid.configuration.glassBackground
         readonly property color glassTint: Kirigami.Theme.backgroundColor.hslLightness < 0.5 ? "#1f1f26" : "#f5f7ff"
+        readonly property color baseColor: Plasmoid.configuration.useCustomBackgroundColor
+            ? Plasmoid.configuration.backgroundColor
+            : (style.liquidGlass ? glassTint : Kirigami.Theme.backgroundColor)
         readonly property real edgeOpacity: style.liquidGlass ? Plasmoid.configuration.liquidGlassEdge / 100
             : legacyGlass ? Math.min(0.7, opacityFraction * 1.4) : 0
-        color: Qt.alpha(style.liquidGlass ? glassTint : Kirigami.Theme.backgroundColor, opacityFraction)
+        color: Qt.alpha(baseColor, opacityFraction)
         gradient: legacyGlass ? glassGradient : null
         border.width: edgeOpacity > 0 ? 1 : 0
         border.color: Qt.alpha("white", edgeOpacity)
@@ -104,11 +107,11 @@ PlasmoidItem {
             orientation: style.vertical ? Gradient.Horizontal : Gradient.Vertical
             GradientStop {
                 position: 0
-                color: Qt.alpha(Qt.tint(Kirigami.Theme.backgroundColor, "#26ffffff"), background.opacityFraction)
+                color: Qt.alpha(Qt.tint(background.baseColor, "#26ffffff"), background.opacityFraction)
             }
             GradientStop {
                 position: 1
-                color: Qt.alpha(Kirigami.Theme.backgroundColor, background.opacityFraction * 0.8)
+                color: Qt.alpha(background.baseColor, background.opacityFraction * 0.8)
             }
         }
 

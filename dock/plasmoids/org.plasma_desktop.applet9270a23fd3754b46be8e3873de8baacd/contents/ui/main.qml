@@ -118,9 +118,6 @@ PlasmoidItem {
     readonly property int horizontalPadding: Math.round(configuredHorizontalPadding * dockScale)
     readonly property int verticalPadding: Math.round(configuredVerticalPadding * dockScale)
     readonly property real elevation: configuredElevation * dockScale
-    readonly property bool autoAdjustPanelThickness: Plasmoid.configuration.autoAdjustPanelThickness !== undefined
-        ? Plasmoid.configuration.autoAdjustPanelThickness
-        : true
     readonly property int containerBackgroundType: Plasmoid.configuration.containerBackgroundType !== undefined
         ? Plasmoid.configuration.containerBackgroundType
         : 0
@@ -257,11 +254,11 @@ PlasmoidItem {
 
     // Size resting icons from the visible thickness. Never reserve full animation travel in the base layout.
     // 静止图标按可见厚度计算，不为完整的动画行程预留一大片空白。
-    readonly property int preferredPanelThickness: preferredIconSize + configuredCrossAxisPadding
+    readonly property int baseCapsuleThickness: preferredIconSize + configuredCrossAxisPadding
         + configuredIndicatorSidePadding + configuredElevation
     readonly property real configuredBounceHeight: Math.max(preferredIconSize * 0.22,
         configuredCrossAxisPadding + preferredIconSize * 0.05)
-    readonly property int targetThickness: panelThickness || Math.ceil((preferredPanelThickness - configuredCrossAxisPadding
+    readonly property int targetThickness: panelThickness || Math.ceil((baseCapsuleThickness - configuredCrossAxisPadding
         + Math.max(configuredCrossAxisPadding, configuredBounceHeight + (zoomEnabled
             ? preferredIconSize * (configuredZoomMultiplier - 1) + configuredHoverElevation : 0)) + 1) * dockScale)
 
@@ -288,33 +285,6 @@ PlasmoidItem {
         // Keep some travel available when hover and bounce run together.
         // 悬停和弹跳同时播放时，为弹跳留出一小段位移。
         return reach > 0 ? Math.min(1, inwardAnimationRoom * 0.8 / reach) : 1;
-    }
-
-    // Apply automatic growth when appearance settings change, so a manual panel resize stays in effect.
-    // 调整外观设置时才自动加厚面板，保留用户手动调低的面板高度。
-    function requestPanelGrowth(): void {
-        if (autoAdjustPanelThickness && panelWindow?.thickness > 0) {
-            growPanel.restart();
-        }
-    }
-
-    onPreferredIconSizeChanged: requestPanelGrowth()
-    onConfiguredHorizontalPaddingChanged: requestPanelGrowth()
-    onConfiguredVerticalPaddingChanged: requestPanelGrowth()
-    onConfiguredElevationChanged: requestPanelGrowth()
-    onConfiguredBorderWidthChanged: requestPanelGrowth()
-    onAutoAdjustPanelThicknessChanged: requestPanelGrowth()
-
-    Timer {
-        id: growPanel
-        interval: 0
-        onTriggered: {
-            const preferred = Math.ceil(tasks.preferredPanelThickness);
-            if (tasks.autoAdjustPanelThickness && tasks.panelWindow?.thickness > 0
-                    && !tasks.panelWindow.userConfiguring && tasks.panelWindow.thickness < preferred) {
-                tasks.panelWindow.thickness = preferred;
-            }
-        }
     }
 
     readonly property int dividerSpan: Math.round(16 * dockScale)
@@ -422,7 +392,7 @@ PlasmoidItem {
         const lengthLimit = tasksCount > 0 && divisor > 0
             ? Math.max(1, (screenAvailableLength - (zoomEnabled ? 24 : 0)) / divisor) : preferredIconSize;
         const thicknessLimit = panelThickness > 0
-            ? preferredIconSize * panelThickness / preferredPanelThickness : preferredIconSize;
+            ? preferredIconSize * panelThickness / baseCapsuleThickness : preferredIconSize;
         return Math.max(1, Math.floor(Math.min(lengthLimit, thicknessLimit)));
     }
 
@@ -525,14 +495,58 @@ PlasmoidItem {
 
     readonly property bool controlsPanelBackground: inPanel
         && (panelWidgets.layout !== null || Plasmoid.containment?.applets.length === 1)
-    readonly property bool useNativeGlassBlur: panelWidgets.panelViewItem !== null && nativeBlurMask.item !== null
-        && dockBackground.width > 0 && dockBackground.height > 0
+    readonly property bool wantsNativeGlassBlur: controlsPanelBackground
+        && containerBackgroundType === 4 && Plasmoid.configuration.liquidGlassBlur
+    readonly property var nativeBackgroundLayers: wantsNativeGlassBlur
+        ? nativePanel.item?.panelBackgroundLayers(panelWidgets.panelViewItem) ?? [] : []
+    readonly property bool useNativeGlassBlur: nativeBackgroundLayers.length > 0 && dockBackground.width > 0 && dockBackground.height > 0
+    readonly property int screenEdgeDistance: Math.min(64, Plasmoid.configuration.screenEdgeDistance ?? -1)
+    readonly property bool useCustomScreenEdgeDistance: panelWidgets.dedicatedPanel && screenEdgeDistance >= 0
+
+    // 用同一主题的留白作为基准，只覆盖 Dock 所在的一边。
+    // Start with the theme's padding and override only the edge where the Dock sits.
+    Loader {
+        id: themeFloatingFrame
+        active: tasks.useCustomScreenEdgeDistance
+        sourceComponent: KSvg.FrameSvgItem {
+            visible: false
+            imagePath: "widgets/panel-background"
+            prefix: ["floating", ""]
+        }
+    }
+
+    readonly property var customFloatingPadding: {
+        const root = panelWidgets.panelViewItem;
+        const frame = themeFloatingFrame.item;
+        if (!useCustomScreenEdgeDistance || !root || !panelWindow || !frame) {
+            return null;
+        }
+        const margins = frame.fixedMargins;
+        const themed = frame.usedPrefix === "floating";
+        return {
+            root, window: panelWindow,
+            left: effectiveLocation === PlasmaCore.Types.LeftEdge ? screenEdgeDistance : themed ? margins.left : 8,
+            top: effectiveLocation === PlasmaCore.Types.TopEdge ? screenEdgeDistance : themed ? margins.top : 8,
+            right: effectiveLocation === PlasmaCore.Types.RightEdge ? screenEdgeDistance : themed ? margins.right : 8,
+            bottom: effectiveLocation === PlasmaCore.Types.BottomEdge ? screenEdgeDistance : themed ? margins.bottom : 8
+        };
+    }
+
+    function updateFloatingPadding(): void {
+        const padding = customFloatingPadding;
+        if (padding) {
+            nativePanel.item?.setFloatingPadding(padding.root, padding.window, padding.left, padding.top, padding.right, padding.bottom);
+        } else {
+            nativePanel.item?.resetFloatingPadding();
+        }
+    }
+    onCustomFloatingPaddingChanged: updateFloatingPadding()
 
     Loader {
-        id: nativeBlurMask
-        active: tasks.controlsPanelBackground && panelWidgets.panelViewItem !== null
-            && tasks.containerBackgroundType === 4 && Plasmoid.configuration.liquidGlassBlur
-        source: active ? "DockNativeBlurMask.qml" : ""
+        id: nativePanel
+        active: panelWidgets.panelViewItem !== null && (tasks.wantsNativeGlassBlur || tasks.useCustomScreenEdgeDistance)
+        source: active ? "DockNativePanel.qml" : ""
+        onLoaded: tasks.updateFloatingPadding()
     }
 
     // PanelView 会自行加上浮动偏移。遮罩先换算到面板未偏移的坐标。
@@ -542,12 +556,14 @@ PlasmoidItem {
         property: "panelMask"
         when: tasks.useNativeGlassBlur
         value: {
-            if (!tasks.useNativeGlassBlur) {
+            const panel = panelWidgets.panelViewItem;
+            const mask = nativePanel.item;
+            if (!panel || !mask) {
                 return undefined;
             }
             const rect = panelWidgets.sceneBounds(dockBackground, !panelWidgets.backgroundHost && tasks.rotation === 180);
-            const offset = panelWidgets.panelViewItem.floatingTranslucentItemOffset;
-            return nativeBlurMask.item.roundedRect(Qt.rect(rect.x - offset.x, rect.y - offset.y, rect.width, rect.height),
+            const offset = panel.floatingTranslucentItemOffset;
+            return mask.roundedRect(Qt.rect(rect.x - offset.x, rect.y - offset.y, rect.width, rect.height),
                 dockBackground.radius);
         }
     }
@@ -562,13 +578,14 @@ PlasmoidItem {
     }
 
     Instantiator {
-        model: tasks.useNativeGlassBlur ? panelWidgets.panelViewItem.children.filter(item =>
-            item.imagePath === "widgets/panel-background" || item.imagePath === "solid/widgets/panel-background") : []
+        // 保留主题层提供的几何数据，只关闭底板的绘制。
+        // Keep the theme layers' geometry while suppressing their artwork.
+        model: tasks.nativeBackgroundLayers
         delegate: Binding {
             required property Item modelData
             target: modelData
-            property: "visible"
-            value: false
+            property: "opacity"
+            value: 0
         }
     }
 
@@ -1016,6 +1033,7 @@ PlasmoidItem {
                 radius: Math.min(width, height) / 3
                 backgroundType: tasks.containerBackgroundType
                 customBackgroundColor: tasks.containerBackgroundColor
+                useCustomGlassTint: Plasmoid.configuration.useCustomBackgroundColor
                 customBorderWidth: tasks.containerBorderWidth
                 customBorderColor: tasks.containerBorderColor
                 backgroundOpacity: tasks.backgroundOpacity

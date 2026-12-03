@@ -2,10 +2,9 @@
     "KPackageStructure": "Plasma/LayoutTemplate",
     "KPlugin": {
         "Id": "org.plasma_desktop.dockpanel",
-        "Name": "Plasma Desktop Dock",
-        "Name[zh_CN]": "Plasma 原生 Dock",
-        "Description": "A floating plasma_desktop dock with native widget drag and drop",
-        "Description[zh_CN]": "保留 plasma_desktop 外观和分隔符，支持拖入 Plasma 小组件和固定应用",
+        "Name": "plasma-dock",
+        "Description": "A floating dock with native widget drag and drop",
+        "Description[zh_CN]": "带分隔符的浮动 Dock，支持拖入 Plasma 小组件和固定应用",
         "Icon": "preferences-desktop-plasma",
         "License": "GPL-2.0-or-later"
     },

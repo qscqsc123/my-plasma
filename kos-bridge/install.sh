@@ -32,7 +32,7 @@ if [[ ${1:-} != --install-staged ]]; then
         command -v "$tool" >/dev/null || { printf '缺少 %s，请先安装 README 里的依赖。\n' "$tool" >&2; exit 1; }
     done
     cmake -S "$root" -B "$root/.build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DKDE_INSTALL_PLUGINDIR=lib/qt6/plugins -DBUILD_TESTING=OFF -DKOS_BRIDGE_BUILD_TESTS=OFF
+        -DKDE_INSTALL_PLUGINDIR=lib/qt6/plugins
     cmake --build "$root/.build" --target kos_bridge kos_bridge_config
     cmake --install "$root/.build" --prefix "$root/.stage" --component kwin_plugins
 fi

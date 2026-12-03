@@ -14,6 +14,7 @@ Item {
     property real radius: Math.min(width, height) / 3
     property int backgroundType: 0 // 0 = Solid, 1 = Transparent, 2 = Translucent, 3 = SystemBlur, 4 = LiquidGlass — 0 为纯色，1 为透明，2 为半透明，3 为系统模糊，4 为液态玻璃
     property color customBackgroundColor: "#202024"
+    property bool useCustomGlassTint: false
     property int customBorderWidth: 1
     property color customBorderColor: "#38ffffff"
     property bool isVertical: false
@@ -59,7 +60,8 @@ Item {
         visible: root.backgroundType === 4
         anchors.fill: parent
         radius: root.radius
-        color: Qt.alpha(Kirigami.Theme.backgroundColor.hslLightness < 0.5 ? "#1f1f26" : "#f5f7ff", root.backgroundOpacity)
+        readonly property color themeTint: Kirigami.Theme.backgroundColor.hslLightness < 0.5 ? "#1f1f26" : "#f5f7ff"
+        color: Qt.alpha(root.useCustomGlassTint ? root.customBackgroundColor : themeTint, root.backgroundOpacity)
         border.color: Qt.alpha("white", root.glassEdge)
         border.width: root.glassEdge > 0 ? 1 : 0
 

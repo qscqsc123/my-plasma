@@ -22,8 +22,6 @@ import org.kde.taskmanager as TaskManager
 KCMUtils.SimpleKCM {
     id: root
 
-    readonly property bool iconOnly: true
-
     property alias cfg_groupingStrategy: groupingStrategy.currentIndex
     property alias cfg_groupedTaskVisualization: groupedTaskVisualization.currentIndex
     property alias cfg_groupPopups: groupPopups.checked

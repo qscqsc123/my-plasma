@@ -2,9 +2,9 @@
     "KPackageStructure": "Plasma/Applet",
     "KPlugin": {
         "Id": "org.plasma_desktop.dockcontainment",
-        "Name": "plasma_desktop",
-        "Description": "Panel containment for the plasma_desktop dock and its widgets",
-        "Description[zh_CN]": "容纳 plasma_desktop 应用区和小组件的 Dock 面板",
+        "Name": "plasma-dock",
+        "Description": "Panel containment for plasma-dock and its widgets",
+        "Description[zh_CN]": "容纳 plasma-dock 应用区和小组件的面板",
         "Icon": "preferences-desktop-plasma",
         "License": "GPL-2.0-or-later"
     },

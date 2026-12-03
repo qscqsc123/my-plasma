@@ -13,7 +13,7 @@
         "Icon": "preferences-desktop",
         "Id": "org.plasma_desktop.applet9270a23fd3754b46be8e3873de8baacd",
         "License": "GPL-2.0+",
-        "Name": "plasma_desktop",
+        "Name": "plasma-dock",
         "Website": "https://github.com/Matt-Anis/plasma-macos-dock"
     },
     "NoDisplay": true,
