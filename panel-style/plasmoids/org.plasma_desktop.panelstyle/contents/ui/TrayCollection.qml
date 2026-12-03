@@ -26,9 +26,24 @@ Item {
     readonly property string trayId: String(tray?.plasmoid?.id ?? "")
     readonly property Item arrow: panelGrid?.parent?.children.find(child => child.arrowAnimationDuration !== undefined) ?? null
     readonly property var orders: readOrders(configuration.trayCollectionOrder)
-    readonly property var panelOrder: orders[trayId]?.panel ?? []
-    readonly property var collectionOrder: orders[trayId]?.collection ?? []
-    readonly property var explicitlyCollected: Array.from(trayConfiguration?.hiddenItems ?? [])
+    readonly property var panelOrder: uniqueIds(orders[trayId]?.panel ?? [])
+    readonly property var collectionOrder: uniqueIds(orders[trayId]?.collection ?? [])
+    readonly property string gHelperId: "G-Helper Linux"
+    readonly property var rawShownItems: Array.from(trayConfiguration?.shownItems ?? [])
+    readonly property var rawHiddenItems: Array.from(trayConfiguration?.hiddenItems ?? [])
+    readonly property var shownItems: uniqueIds(rawShownItems)
+    readonly property var hiddenItems: uniqueIds(rawHiddenItems)
+    readonly property string gHelperPreference: {
+        const isTemperatureId = id => id !== gHelperId && stableId(id) === gHelperId;
+        const rawShown = rawShownItems.some(isTemperatureId);
+        const rawHidden = rawHiddenItems.some(isTemperatureId);
+        if (rawShown !== rawHidden) {
+            return rawShown ? "panel" : "collection";
+        }
+        return shownItems.includes(gHelperId) ? "panel" : (hiddenItems.includes(gHelperId) ? "collection" : "");
+    }
+    readonly property string gHelperPlacement: trayConfiguration?.showAllItems ? "panel" : gHelperPreference
+    readonly property var explicitlyCollected: hiddenItems
         .filter(id => collectionOrder.includes(id))
     readonly property string dragFormat: "application/x-plasma-panelstyle-tray-item"
 
@@ -36,7 +51,10 @@ Item {
     readonly property bool ready: initialized && collectionEnabled && panelGrid !== null && collectionGrid !== null
         && nativePanelModel != null && nativeCollectionModel != null
     property var drag: null
+    property var nativePanelFilter
     property var nativeCollectionFilter
+    property var recentPanelApps: []
+    property bool panelAppsInitialized: false
 
     function readOrders(value) {
         try {
@@ -46,10 +64,60 @@ Item {
         }
     }
 
-    function compare(order, left, right): int {
-        const a = order.indexOf(left);
-        const b = order.indexOf(right);
-        return (a < 0 ? order.length : a) - (b < 0 ? order.length : b);
+    function stableId(id: string): string {
+        // G-Helper reports the current sensor readings in its StatusNotifierItem Id.
+        if (/^G-Helper(?: Linux)?(?:\s+(?:CPU|GPU)\s*:|$)/i.test(id)) {
+            return gHelperId;
+        }
+        return id;
+    }
+
+    function uniqueIds(ids): var {
+        return [...new Set(ids.filter(id => typeof id === "string" && id.length > 0).map(id => stableId(id)))];
+    }
+
+    function migrateSavedIds(): void {
+        const entry = orders[trayId];
+        const shown = rawShownItems;
+        const hidden = rawHiddenItems;
+        const preference = gHelperPreference;
+        if (entry) {
+            const cleaned = {
+                panel: preference === "collection" ? panelOrder.filter(id => id !== gHelperId) : panelOrder,
+                collection: preference === "panel" ? collectionOrder.filter(id => id !== gHelperId) : collectionOrder
+            };
+            if (JSON.stringify(entry) !== JSON.stringify(cleaned)) {
+                const saved = readOrders(configuration.trayCollectionOrder);
+                saved[trayId] = cleaned;
+                configuration.trayCollectionOrder = JSON.stringify(saved);
+            }
+        }
+        const cleanShown = preference === "collection" ? shownItems.filter(id => id !== gHelperId) : shownItems;
+        const cleanHidden = preference === "panel" ? hiddenItems.filter(id => id !== gHelperId) : hiddenItems;
+        if (JSON.stringify(shown) !== JSON.stringify(cleanShown)) {
+            trayConfiguration.shownItems = cleanShown;
+        }
+        if (JSON.stringify(hidden) !== JSON.stringify(cleanHidden)) {
+            trayConfiguration.hiddenItems = cleanHidden;
+        }
+    }
+
+    function syncRecentPanelApps(): void {
+        const current = [];
+        for (let i = 0; i < nativePanelRows.items.count; ++i) {
+            const item = nativePanelRows.items.get(i).model;
+            if (item.itemType === "StatusNotifier" || item.itemType === "BackgroundApp") {
+                current.push(item.itemId);
+            }
+        }
+        const ids = uniqueIds(current);
+        const previous = recentPanelApps;
+        const added = ids.filter(id => !previous.includes(id));
+        const next = panelAppsInitialized ? added.reverse().concat(previous.filter(id => ids.includes(id))) : ids;
+        panelAppsInitialized = ids.length > 0;
+        if (JSON.stringify(next) !== JSON.stringify(previous)) {
+            recentPanelApps = next;
+        }
     }
 
     component RoleData: QtObject {
@@ -62,19 +130,42 @@ Item {
         id: ordered
         required property var order
         required property GridView grid
-        readonly property int count: grid?.count ?? 0
+        property var recentApps: []
+        property bool reversed: false
         onOrderChanged: invalidateSorter()
+        onRecentAppsChanged: invalidateSorter()
+        onReversedChanged: invalidateSorter()
+
+        function position(rawId: string): int {
+            const id = collection.stableId(rawId);
+            const saved = order.indexOf(id);
+            if (saved >= 0) {
+                return saved;
+            }
+            const recent = recentApps.indexOf(id);
+            if (recent < 0) {
+                return order.length;
+            }
+            return reversed ? order.length + recentApps.length - recent : recent - recentApps.length;
+        }
 
         sorters: FunctionSorter {
             function compare(left: RoleData, right: RoleData): int {
-                return collection.compare(ordered.order, left.itemId, right.itemId);
+                return ordered.position(left.itemId) - ordered.position(right.itemId);
             }
         }
     }
 
     ListModel { id: emptyModel }
 
-    OrderedItems { id: panelModel; model: collection.nativePanelModel ?? emptyModel; grid: collection.panelGrid; order: collection.panelOrder }
+    OrderedItems {
+        id: panelModel
+        model: collection.nativePanelModel ?? emptyModel
+        grid: collection.panelGrid
+        order: collection.panelOrder
+        recentApps: collection.recentPanelApps
+        reversed: collection.tray?.plasmoid?.formFactor !== PlasmaCore.Types.Vertical && grid?.effectiveLayoutDirection === Qt.RightToLeft
+    }
     OrderedItems { id: collectionModel; model: collection.nativeCollectionModel ?? emptyModel; grid: collection.collectionGrid; order: collection.collectionOrder }
 
     Binding { target: collection.panelGrid; property: "model"; value: panelModel; when: collection.ready }
@@ -86,20 +177,45 @@ Item {
     // Plasma normally excludes intrinsically hidden items, even when configured as hidden.
     // Plasma 通常会排除自身处于隐藏状态的项目，即使它们也在配置中设为隐藏。
     DelegateModel { id: nativeRows; model: collection.nativeCollectionModel?.sourceModel ?? null }
+    DelegateModel { id: nativePanelRows; model: collection.nativePanelModel ?? null }
+
+    Connections {
+        target: collection.panelGrid
+        function onCountChanged(): void { Qt.callLater(collection.syncRecentPanelApps); }
+    }
+
+    Connections {
+        target: nativeRows.model
+        enabled: collection.gHelperPlacement !== ""
+        function onRowsInserted(): void { Qt.callLater(collection.refreshFilters); }
+        function onModelReset(): void { Qt.callLater(collection.refreshFilters); }
+    }
+
+    function filterPanelRow(row, parentIndex): bool {
+        const item = row < nativeRows.items.count ? nativeRows.items.get(row).model : null;
+        if (gHelperPlacement && item?.canRender && stableId(item.itemId ?? "") === gHelperId) {
+            return gHelperPlacement === "panel";
+        }
+        return nativePanelFilter(row, parentIndex);
+    }
 
     function filterCollectionRow(row, parentIndex): bool {
+        const item = row < nativeRows.items.count ? nativeRows.items.get(row).model : null;
+        if (gHelperPlacement && item?.canRender && stableId(item.itemId ?? "") === gHelperId) {
+            return gHelperPlacement === "collection";
+        }
         if (nativeCollectionFilter(row, parentIndex)) {
             return true;
         }
         if (explicitlyCollected.length === 0 || row >= nativeRows.items.count) {
             return false;
         }
-        const item = nativeRows.items.get(row)?.model;
         return item?.effectiveStatus === PlasmaCore.Types.HiddenStatus && item.canRender
-            && explicitlyCollected.includes(item.itemId);
+            && explicitlyCollected.includes(stableId(item.itemId));
     }
 
     onExplicitlyCollectedChanged: Qt.callLater(refreshFilters)
+    onGHelperPlacementChanged: Qt.callLater(refreshFilters)
 
     Binding {
         target: collection.nativePanelModel
@@ -123,9 +239,13 @@ Item {
     }
 
     Component.onCompleted: {
+        migrateSavedIds();
+        nativePanelFilter = nativePanelModel.filterRowCallback;
         nativeCollectionFilter = nativeCollectionModel.filterRowCallback;
+        nativePanelModel.filterRowCallback = filterPanelRow;
         nativeCollectionModel.filterRowCallback = filterCollectionRow;
         initialized = true;
+        Qt.callLater(syncRecentPanelApps);
     }
 
     Component.onDestruction: {
@@ -135,6 +255,9 @@ Item {
         }
         if (collectionGrid?.model === collectionModel && nativeCollectionModel) {
             collectionGrid.model = nativeCollectionModel;
+        }
+        if (nativePanelModel && nativePanelFilter) {
+            nativePanelModel.filterRowCallback = nativePanelFilter;
         }
         if (nativeCollectionModel && nativeCollectionFilter) {
             nativeCollectionModel.filterRowCallback = nativeCollectionFilter;
@@ -171,7 +294,7 @@ Item {
         const rows = hidden ? collectionRows.items : panelRows.items;
         const ids = [];
         for (let i = 0; i < rows.count; ++i) {
-            ids.push(rows.get(i).model.itemId);
+            ids.push(stableId(rows.get(i).model.itemId ?? ""));
         }
         let position = insertAt(target, point);
         const previous = ids.indexOf(moved.itemId);
@@ -187,16 +310,16 @@ Item {
         const entry = saved[trayId] ?? {};
         const key = hidden ? "collection" : "panel";
         const other = hidden ? "panel" : "collection";
-        entry[key] = ids.concat((entry[key] ?? []).filter(id => !ids.includes(id)));
+        entry[key] = uniqueIds(ids.concat(entry[key] ?? []));
         if (moved.source !== target) {
-            entry[other] = (entry[other] ?? []).filter(id => id !== moved.itemId);
+            entry[other] = uniqueIds(entry[other] ?? []).filter(id => id !== moved.itemId);
         }
         saved[trayId] = entry;
         configuration.trayCollectionOrder = JSON.stringify(saved);
 
         if (moved.source !== target) {
-            const shown = Array.from(trayConfiguration.shownItems).filter(id => id !== moved.itemId);
-            const hiddenItems = Array.from(trayConfiguration.hiddenItems).filter(id => id !== moved.itemId);
+            const shown = shownItems.filter(id => id !== moved.itemId);
+            const hiddenItems = collection.hiddenItems.filter(id => id !== moved.itemId);
             (hidden ? hiddenItems : shown).push(moved.itemId);
             if (hidden && trayConfiguration.showAllItems) {
                 entry.panel.forEach(id => {
@@ -231,7 +354,7 @@ Item {
                 required property Item modelData
                 parent: modelData
                 anchors.fill: parent
-                readonly property string itemId: modelData?.model?.itemId ?? ""
+                readonly property string itemId: collection.stableId(modelData?.model?.itemId ?? "")
 
                 Drag.active: collection.drag?.origin === handle
                 Drag.dragType: Drag.Automatic
@@ -265,7 +388,6 @@ Item {
     GridGestures { grid: collection.collectionGrid }
 
     component TrayDropArea: DropArea {
-        id: dropArea
         required property Item grid
         anchors.fill: parent
         z: 1000

@@ -374,7 +374,8 @@ PlasmoidItem {
         : 0.0
 
     readonly property real configuredLengthOverhead: {
-        const pad = (vertical ? configuredVerticalPadding : configuredHorizontalPadding) * 2;
+        const pad = (vertical ? configuredVerticalPadding
+            : configuredIconSpacing + (containerBackgroundType === 1 ? 0 : configuredBorderWidth)) * 2;
         const widgetDividers = panelWidgets.outsideSlots.reduce((count, slot) => {
             const id = String(slot.applet.Plasmoid.id);
             return count + Number(panelWidgets.dividerWidgets.includes(id)) + Number(panelWidgets.dividerWidgetsAfter.includes(id));

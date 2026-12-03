@@ -1,15 +1,15 @@
 # My Plasma
 
-四个可以单独安装的 KDE Plasma 6 组件。不用换全局主题，也不用全部安装。
+五个可以单独安装的 KDE Plasma 6 组件。不用换全局主题，也不用全部安装。
 
 ## 一键安装或更新全部组件
 
 在项目根目录用普通用户运行 `bash install_all_plugin.sh`。它会安装缺少的组件、更新有变化的组件，沿用当前面板布局。
 
-已有安装时，可运行 `bash updata_all_plugin.sh`，用当前源码升级这四个组件。
+已有安装时，可运行 `bash updata_all_plugin.sh`，用当前源码升级这五个组件。
 
 - **编译依赖**在 Arch Linux 上会先检查，缺少时会通过 `sudo pacman` 补装。其他发行版请先装对应的开发包。如果提供了自定义 CMake SDK 路径，脚本会使用该环境编译。
-- **Dock 和面板样式**有更新时，脚本会先停 Plasma Shell，备份布局再更新，最后自动恢复 Shell。顶栏和 Dock 会暂时消失。若 Shell 由其他方式启动，按提示先手动停止，再重跑脚本。
+- **Dock、my- Launcher 和面板样式**有更新时，脚本会先停 Plasma Shell，备份布局再更新，最后自动恢复 Shell。顶栏和 Dock 会暂时消失。若 Shell 由其他方式启动，按提示先手动停止，再重跑脚本。
 - **两个 KOS 插件**先编译，再通过 `sudo` 安装。装完注销并重新登录，KWin 才会加载新版。初次安装请到系统设置启用 KOS Bridge 并选择 KOS 窗口装饰。
 - **只更新 KOS Bridge**：运行 `bash kos-bridge/install.sh`，然后注销并重新登录。项目的应用覆盖规则已编入插件，已有手动调整和自定义规则仍有效。
 
@@ -22,11 +22,12 @@
 | 组件 | 做什么 | 安装命令 |
 | --- | --- | --- |
 | [`dock/`](dock/README.md) | 底部玻璃应用栏，保留默认图标顺序 | `bash dock/install.sh` |
+| [`my-launcher/`](my-launcher/README.md) | 带独立液态玻璃设置的应用启动器 | `bash my-launcher/install.sh` |
 | [`panel-style/`](panel-style/README.md) | 美化现有面板，增加托盘收纳 | `bash panel-style/install.sh` |
 | [`kos-bridge/`](kos-bridge/README.md) | 给 Chrome、微信、QQ 等自己画标题栏的应用盖上三色按钮，也可处理窗口圆角 | `bash kos-bridge/install.sh` |
 | [`kos-decoration/`](kos-decoration/README.md) | 给 KDE 自己画标题栏的窗口换装饰，如 Konsole | `bash kos-decoration/install.sh` |
 
-Dock 和面板样式不需要 `sudo`。两个 KOS 插件可以分别编译、安装，装完不会自动启用。只装 Bridge、继续用 Breeze 等装饰时，要按 [Bridge 的说明](kos-bridge/README.md#只使用-bridge)给指定应用打开覆盖。
+Dock、my- Launcher 和面板样式不需要 `sudo`。两个 KOS 插件可以分别编译、安装，装完不会自动启用。只装 Bridge、继续用 Breeze 等装饰时，要按 [Bridge 的说明](kos-bridge/README.md#只使用-bridge)给指定应用打开覆盖。
 
 如果 Bridge 的三色按钮盖偏了，可以右键点覆盖区域，拖动微调后按 **Enter** 保存。对于能通过 Linux 无障碍接口提供按钮位置的应用，Bridge 也能在后台自动纠偏。 [按钮位置调整说明](kos-bridge/README.md#调整按钮位置)
 
@@ -37,8 +38,8 @@ Dock 和面板样式不需要 `sudo`。两个 KOS 插件可以分别编译、安
 | [`README.md`](README.md) | 本页：选组件、安装、换机、恢复备份。 |
 | [`.gitignore`](.gitignore) | 告诉 Git 不提交 `.build/`、`.stage/` 等编译产物，不影响安装。 |
 | [`LICENSE`](LICENSE) | 项目的 GPL v2 许可证原文；第三方组件随附的许可证也要保留。 |
-| [`install_all_plugin.sh`](install_all_plugin.sh) | 一次安装或更新四个组件，沿用现有桌面布局。 |
-| [`updata_all_plugin.sh`](updata_all_plugin.sh) | 升级入口，调用全量安装器更新四个组件。 |
+| [`install_all_plugin.sh`](install_all_plugin.sh) | 一次安装或更新五个组件，沿用现有桌面布局。 |
+| [`updata_all_plugin.sh`](updata_all_plugin.sh) | 升级入口，调用全量安装器更新五个组件。 |
 | [`init-desktop.sh`](init-desktop.sh) | 补装布局所需的 Plasma 小组件，然后创建默认顶栏和 Dock。已安装的包直接沿用。 |
 | [`current-desktop.js`](current-desktop.js) | 默认布局的定义：主屏顶栏、底部 Dock、固定图标顺序和托盘收纳。由初始化脚本交给 Plasma 执行，不用手动运行。 |
 
@@ -73,7 +74,7 @@ Konsave 能搬面板、Dock 图标顺序、托盘设置和用户目录下的小�
 1. `bash init-desktop.sh --check`：只检查，不安装、不改布局。
 2. `bash init-desktop.sh --replace-panels`：先备份，再替换**主屏面板**。不动其他屏幕的面板；重复运行不会再建一套。若已装好两个 KOS 插件，可在这条命令后加 `--with-kwin` 一并启用。
 
-初始化可以补装布局用到的小组件和面板模板。两个 KOS 插件请先用 `bash install_all_plugin.sh` 或各自的安装脚本装好。
+初始化会补装缺少的 my- Launcher、Dock、面板样式和 Dock 面板模板。两个 KOS 插件请先用 `bash install_all_plugin.sh` 或各自的安装脚本装好。
 
 ### 恢复初始化前的布局
 

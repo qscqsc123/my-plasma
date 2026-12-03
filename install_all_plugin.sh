@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# 安装或更新当前源码中的四个组件。桌面预设由 init-desktop.sh 单独应用。
-# Install or update the four components in this source tree. Apply the desktop preset separately with init-desktop.sh.
+# 安装或更新当前源码中的五个组件。桌面预设由 init-desktop.sh 单独应用。
+# Install or update the five components in this source tree. Apply the desktop preset separately with init-desktop.sh.
 set -euo pipefail
 umask 077
 
 case ${1:-} in
     -h|--help)
         printf '%s\n' '用法：bash install_all_plugin.sh' \
-            '安装或更新 Dock、原生面板样式、KOS Bridge 和 KOS 窗口装饰。' \
+            '安装或更新 Dock、my- Launcher、原生面板样式、KOS Bridge 和 KOS 窗口装饰。' \
             '需要升级 Plasma 小组件时，自动短暂停止并恢复受 systemd 管理的 Plasma Shell。' \
             'Arch Linux 缺少编译依赖时会先通过 sudo 补装。安装 KWin 插件也需要 sudo。' \
             'KWin 插件更新在重新登录后生效。'
@@ -23,7 +23,7 @@ die() { printf '安装停止：%s\n' "$*" >&2; exit 1; }
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 state=${XDG_STATE_HOME:-$HOME/.local/state}/my-plasma
 shell_service=plasma-plasmashell.service
-plasma_components=(dock panel-style)
+plasma_components=(my-launcher dock panel-style)
 kwin_components=(kos-bridge kos-decoration)
 for component in "${plasma_components[@]}" "${kwin_components[@]}"; do
     [[ -f $root/$component/install.sh ]] || die "缺少 $component/install.sh，请复制完整项目。"
@@ -86,7 +86,7 @@ plan_plasma
 if [[ -f /etc/arch-release && -z ${CMAKE_PREFIX_PATH:-}${ECM_DIR:-}${VULKAN_SDK:-} ]] \
     && command -v pacman >/dev/null; then
     arch_deps=(base-devel cmake ninja extra-cmake-modules vulkan-headers kwin kdecoration
-               qt6-base qt6-declarative kconfig kcoreaddons kcmutils wayland libepoxy libxcb)
+               qt6-base qt6-declarative libplasma kwindowsystem kconfig kcoreaddons kcmutils wayland libepoxy libxcb)
     missing=$(pacman -T "${arch_deps[@]}") || [[ $? -eq 127 ]] || die '无法检查 Arch Linux 编译依赖。'
     if [[ -n $missing ]]; then
         command -v sudo >/dev/null || die '补装 Arch Linux 编译依赖需要 sudo。'
@@ -131,4 +131,4 @@ if $restore_shell; then
     restore_shell=false
 fi
 
-printf '\n四个组件已就绪。KWin 插件更新请注销并重新登录后使用。\n'
+printf '\n五个组件已就绪。KWin 插件更新请注销并重新登录后使用。\n'

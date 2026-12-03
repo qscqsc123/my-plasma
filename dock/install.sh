@@ -28,11 +28,6 @@ installed_package_matches() {
     if [[ -f $src/$blur_dir/CMakeLists.txt ]]; then
         [[ -f $installed/$blur_dir/$blur_plugin ]] \
             && diff -qr --exclude="$blur_plugin" -- "$src" "$installed" >/dev/null 2>&1
-    elif [[ ${src##*/} == TahoeLauncher ]]; then
-        # 应用商店装的 Tahoe 可能只有运行文件；仓库还包含文档和打包资料。
-        # Tahoe from the app store may contain only runtime files. The repository also includes packaging materials and documentation.
-        cmp -s -- "$src/metadata.json" "$installed/metadata.json" \
-            && diff -qr -- "$src/contents" "$installed/contents" >/dev/null 2>&1
     else
         diff -qr -- "$src" "$installed" >/dev/null 2>&1
     fi

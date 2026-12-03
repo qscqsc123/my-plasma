@@ -5,7 +5,7 @@
 | 模块 | 用途 |
 | --- | --- |
 | `main.qml`、`TaskList.qml`、`Task.qml` | 入口、应用列表和单个应用图标 |
-| `DockPanelWidgets.qml` | 把 TahoeLauncher、回收站等原生小组件插入应用图标之间；按小组件实例 ID 保存前后分隔线 |
+| `DockPanelWidgets.qml` | 把 my- Launcher、回收站等小组件插入应用图标之间；按小组件实例 ID 保存前后分隔线 |
 | `MouseHandler.qml`、`ContextMenu.qml` | 拖放排序、固定应用、右键和分隔线菜单 |
 | `LiquidGlassBackground.qml`、`BlurAreaBridge.qml` | 整条 Dock 的玻璃背景和模糊区域，不是 KWin 的窗口圆角 |
 | `ToolTip*.qml`、`GroupDialog.qml`、`*Thumbnail.qml` | 悬停预览、窗口分组和 Wayland/X11 的窗口缩略图 |

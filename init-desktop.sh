@@ -74,7 +74,7 @@ grep -Fxq MY_PLASMA_CHECK <<<"$preview" || die "$preview"
 printf '%s\n' "$preview" | sed '/^MY_PLASMA_[A-Z_]*$/d'
 if [[ $mode == check ]]; then
     kpackagetool6 --type Plasma/Applet --show TahoeLauncher >/dev/null 2>&1 \
-        || printf '%s\n' 'TahoeLauncher 缺失，正式初始化时会从 Dock 目录安装。'
+        || printf '%s\n' 'my- Launcher 缺失，正式初始化时会从 my-launcher 目录安装。'
     if grep -Fxq MY_PLASMA_NEEDS_REPLACE <<<"$preview"; then
         printf '%s\n' '本次只检查；要替换主屏面板，正式初始化请加 --replace-panels。'
     fi
@@ -104,6 +104,7 @@ install_package() {
         kpackagetool6 --type "$type" --install "$source"
     fi
 }
+bash "$root/my-launcher/install.sh" --missing-only
 bash "$root/dock/install.sh" --missing-only
 for source in "$root"/panel-style/plasmoids/*; do
     install_package Plasma/Applet "${source##*/}" "$source"

@@ -27,7 +27,8 @@
     panel.floating = true;
     panel.hiding = "dodgewindows";
     panel.height = 100;
-    var launcher = knownWidgetTypes.indexOf("TahoeLauncher") >= 0 ? "TahoeLauncher" : "org.kde.plasma.kickoff";
+    var launcherId = "TahoeLauncher"; // my- Launcher
+    var launcher = knownWidgetTypes.indexOf(launcherId) >= 0 ? launcherId : "org.kde.plasma.kickoff";
     try {
         var ids = [launcher, dockId, "org.kde.plasma.trash"].map(function (type) {
             var widget = panel.addWidget(type);

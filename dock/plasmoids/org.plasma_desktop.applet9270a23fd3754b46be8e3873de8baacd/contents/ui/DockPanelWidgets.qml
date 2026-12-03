@@ -72,7 +72,10 @@ Item {
     readonly property int inlineDividerCount: inlineWidgets.reduce((count, entry) => count
         + Number(entry.adapter.hasDivider) + Number(entry.adapter.hasDividerAfter), 0)
 
-    readonly property int padding: dock.vertical ? dock.verticalPadding : dock.horizontalPadding
+    // 横栏从边框内沿开始留出一个图标间距，边框厚度单独加上。
+    // Leave one icon gap inside the horizontal capsule's border, and account for the stroke separately.
+    readonly property int padding: dock.vertical ? dock.verticalPadding
+        : dock.iconSpacing + (dock.containerBackgroundType === 1 ? 0 : dock.containerBorderWidth)
     readonly property bool gridReversed: !dock.vertical && layout?.layoutDirection === Qt.RightToLeft
     readonly property bool widgetsBefore: !!dockSlot && outsideSlots.some(slot => slot.appletIndex < dockSlot.appletIndex)
     readonly property bool widgetsAfter: !!dockSlot && outsideSlots.some(slot => slot.appletIndex > dockSlot.appletIndex)

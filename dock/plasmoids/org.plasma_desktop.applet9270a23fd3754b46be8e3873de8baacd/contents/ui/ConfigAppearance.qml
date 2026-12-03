@@ -117,11 +117,13 @@ KCMUtils.SimpleKCM {
 
         QQC2.SpinBox {
             id: iconSpacingSpinBox
-            Kirigami.FormData.label: i18nc("@label:spinbox", "图标间距（像素）：")
+            Kirigami.FormData.label: i18nc("@label:spinbox", "图标间距离（像素）：")
             from: 0
             to: 64
             stepSize: 1
             value: Plasmoid.configuration.iconSpacing !== undefined ? Plasmoid.configuration.iconSpacing : 4
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.text: i18n("横向 Dock 两端从边框内侧各留一个图标间距。")
         }
 
         QQC2.SpinBox {
@@ -152,6 +154,7 @@ KCMUtils.SimpleKCM {
 
         QQC2.SpinBox {
             id: horizontalPaddingSpinBox
+            visible: Plasmoid.formFactor === PlasmaCore.Types.Vertical
             Kirigami.FormData.label: i18nc("@label:spinbox", "水平内边距（像素）：")
             from: 0
             to: 64

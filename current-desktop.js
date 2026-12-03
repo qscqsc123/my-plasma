@@ -4,12 +4,15 @@
 (function () {
     var dockPanel = "org.plasma_desktop.dockcontainment";
     var dockApplet = "org.plasma_desktop.applet9270a23fd3754b46be8e3873de8baacd";
+    // my- Launcher 沿用原组件 ID，保留已有实例和设置。
+    // my- Launcher keeps its original plugin ID to preserve existing instances and settings.
+    var launcherApplet = "TahoeLauncher";
     var styleApplet = "org.plasma_desktop.panelstyle";
     var trayApplet = "org.kde.plasma.systemtray";
     var topWidgets = ["org.kde.plasma.kickoff", "org.kde.plasma.pager",
         "org.kde.plasma.icontasks", "org.kde.plasma.marginsseparator", trayApplet,
         "org.kde.plasma.digitalclock", "org.kde.plasma.showdesktop", styleApplet];
-    var dockWidgets = ["TahoeLauncher", dockApplet, "org.kde.plasma.trash"];
+    var dockWidgets = [launcherApplet, dockApplet, "org.kde.plasma.trash"];
 
     // 固定项按显示顺序；preferred:// 由新机的默认应用设置解析。
     // Pinned entries are in display order. The new machine resolves preferred:// using its default application settings.

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+cmake_minimum_required(VERSION 3.22)
+project(MyPlasmaLauncherBlur LANGUAGES CXX)
+
+find_package(ECM REQUIRED NO_MODULE)
+list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+set(QT_MAJOR_VERSION 6)
+include(KDEInstallDirs6)
+find_package(Plasma REQUIRED)
+find_package(KF6WindowSystem REQUIRED)
+find_package(Qt6 REQUIRED COMPONENTS Gui Qml)
+qt_add_library(launcherblurplugin MODULE popupblur.cpp)
+set_target_properties(launcherblurplugin PROPERTIES CXX_STANDARD 17 AUTOMOC ON)
+target_link_libraries(launcherblurplugin PRIVATE Qt6::Gui Qt6::Qml KF6::WindowSystem Plasma::Plasma)
+install(TARGETS launcherblurplugin LIBRARY DESTINATION .)
