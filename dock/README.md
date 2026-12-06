@@ -6,6 +6,8 @@ dock栏高度受面板高度限制
 
 ## 安装
 
+源码在 `plasmoids/` 下。`dock-panel` 注册专用面板，`dock-applet` 提供面板里的应用栏。
+
 在本目录运行 `bash install.sh`，不用 `sudo`。然后右键桌面，选 **进入编辑模式 → 添加面板 → plasma-dock**。如果没看到菜单项，注销并重新登录。不要从「添加小组件」找 Dock。
 
 安装器会编译 Dock 的原生模块，需要 CMake、C++ 编译器以及 Qt 6、PlasmaQuick 和 KWayland 的开发文件。Arch Linux 对应 `base-devel`、`cmake`、`extra-cmake-modules`、`qt6-base`、`qt6-declarative`、`libplasma`、`kwayland` 和 `vulkan-headers`。

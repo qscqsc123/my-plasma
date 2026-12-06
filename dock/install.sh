@@ -46,6 +46,9 @@ for src in "${packages[@]}"; do
         plasmoids/dock-applet)
             type=Plasma/Applet
             id=org.plasma_desktop.applet9270a23fd3754b46be8e3873de8baacd ;;
+        plasmoids/dock-panel)
+            type=Plasma/Applet
+            id=org.plasma_desktop.dockcontainment ;;
         plasmoids/*) type=Plasma/Applet ;;
         layout-templates/*) type=Plasma/LayoutTemplate ;;
     esac
