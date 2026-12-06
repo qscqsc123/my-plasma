@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# 安装或更新当前源码中的所有组件。桌面预设由 init-desktop.sh 单独应用。
-# Install or update every component in this source tree. Apply the desktop preset separately with init-desktop.sh.
+# 安装或更新当前源码中的所有组件，保留现有桌面布局。
+# Install or update every component in this source tree while preserving the existing desktop layout.
 set -euo pipefail
 umask 077
 

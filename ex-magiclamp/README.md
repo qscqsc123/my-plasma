@@ -8,7 +8,7 @@ Arch Linux 的编译依赖可用 `sudo pacman -S --needed base-devel cmake ninja
 
 在本目录以普通用户运行 `bash install.sh`。脚本编译时使用普通用户权限，系统安装时请求 `sudo`。只编译可用 `bash install.sh --stage-only`，安装暂存产物可用 `bash install.sh --install-staged`。
 
-项目根目录的 `install_all_plugin.sh` 和 `updata_all_plugin.sh` 都会调用本安装器。`init-desktop.sh --with-kwin` 用于启用已安装的特效。
+项目根目录的 `install_all_plugin.sh` 和 `updata_all_plugin.sh` 都会调用本安装器。
 
 从旧名升级时，安装器会归档已安装的 `my_plasma_magiclamp.so` 或 `my_plasma_magiclamp_ex.so`，并在 `ex-magiclamp` 尚未配置时继承旧的启用状态。
 

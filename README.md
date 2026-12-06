@@ -13,7 +13,7 @@
 - **三个 KWin 插件**先编译，再通过 `sudo` 安装。装完注销并重新登录，可在系统设置启用 KOS Bridge、KOS 窗口装饰和神灯。
 - **只更新 KOS Bridge**：运行 `bash kos-bridge/install.sh`，然后注销并重新登录。项目的应用覆盖规则已编入插件，已有手动调整和自定义规则仍有效。
 
-想自动创建默认顶栏和 Dock，再按[默认布局](#用项目的默认布局)使用 `init-desktop.sh`。
+首次使用 Dock 时，在桌面进入编辑模式，选择 **添加面板 → plasma-dock**。要美化现有顶栏，可以添加面板样式小组件。 [Dock 安装说明](dock/README.md) · [面板样式说明](panel-style/README.md)
 
 ## 选一个装
 
@@ -41,10 +41,8 @@ Dock、my- Launcher 和面板样式不需要 `sudo`。三个 KWin 插件各有�
 | [`LICENSE`](LICENSE) | 项目的 GPL v2 许可证原文；第三方组件随附的许可证也要保留。 |
 | [`install_all_plugin.sh`](install_all_plugin.sh) | 一次安装或更新六个组件，沿用现有桌面布局。 |
 | [`updata_all_plugin.sh`](updata_all_plugin.sh) | 升级入口，调用全量安装器更新六个组件。 |
-| [`init-desktop.sh`](init-desktop.sh) | 补装 Plasma 小组件，创建默认顶栏和 Dock，也可启用已安装的 KWin 插件。 |
-| [`current-desktop.js`](current-desktop.js) | 默认布局的定义：主屏顶栏、底部 Dock、固定图标顺序和托盘收纳。由初始化脚本交给 Plasma 执行，不用手动运行。 |
 
-## 换机：选一种方式
+## 换机
 
 建议使用相近版本的 Plasma 6。当前测试环境是 Plasma 6.8.3 / Qt 6.12 Wayland。
 
@@ -66,19 +64,4 @@ Konsave 能搬面板、Dock 图标顺序、托盘设置和用户目录下的小�
 
 改清单后要**重新保存并导出**，旧快照不会自动补上。新机导入后，如果还没有 `~/.local/share/`，先运行 `mkdir -p ~/.local/share`。接着按上面的步骤应用配置，恢复个人文件。Bridge 插件仍需另装。
 
-显示器不同时，建议保存前从 Konsave 的配置清单去掉 `kwinoutputconfig.json`，在新机重新设定屏幕。用 Konsave 恢复后，不用再运行初始化脚本。
-
-### 用项目的默认布局
-
-这会创建 **28 像素顶栏**和**底部居中的悬浮 Dock**，并套用预设的图标顺序与托盘收纳，不会搬你后来做的调整。请在目标机的 Plasma Wayland 会话中，从项目根目录运行：
-
-1. `bash init-desktop.sh --check`：只检查，不安装、不改布局。
-2. `bash init-desktop.sh --replace-panels` 会先备份，再替换**主屏面板**。不动其他屏幕的面板，重复运行不会再建一套。加 `--with-kwin` 可一并启用已安装的 KOS Bridge、KOS 窗口装饰和神灯扩展。
-
-初始化会补装缺少的 my- Launcher、Dock、面板样式和 Dock 面板模板。使用 `--with-kwin` 前，先用 `bash install_all_plugin.sh` 或各自的安装脚本装好三个 KWin 插件。
-
-### 恢复初始化前的布局
-
-初始化会打印备份路径，通常在 `~/.local/state/my-plasma/before-init.*`。保持终端打开，用 `systemctl --user stop plasma-plasmashell.service` 停止 Shell，把备份里的 `plasma-org.kde.plasma.desktop-appletsrc` 和 `plasmashellrc` **一起**复制回 `${XDG_CONFIG_HOME:-$HOME/.config}`。备份中原本没有的文件，应移除初始化生成的对应文件。最后用 `systemctl --user start plasma-plasmashell.service` 启动 Shell；没有这个服务时，按发行版的方法停止和启动 Shell。
-
-如果用过 `--with-kwin`（备份中 `window-appearance-managed` 为 `true`），还可以按相同方式恢复 `kwinrc`，再重新登录。恢复只改配置，不卸载组件。
+显示器不同时，建议保存前从 Konsave 的配置清单去掉 `kwinoutputconfig.json`，在新机重新设定屏幕。
