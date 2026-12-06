@@ -35,20 +35,26 @@ installed_package_matches() {
 
 operations=()
 types=()
+installed_paths=()
 upgrade=false
 for src in "${packages[@]}"; do
     relative=${src#"$root/"}
     id=${relative##*/}
     [[ -f $src/metadata.json ]] || { printf '缺少包清单：%s\n' "$src" >&2; exit 1; }
     case $relative in
+        # 源码目录使用短名，保留 metadata.json 中的 ID 以兼容已保存的面板。
+        plasmoids/dock-applet)
+            type=Plasma/Applet
+            id=org.plasma_desktop.applet9270a23fd3754b46be8e3873de8baacd ;;
         plasmoids/*) type=Plasma/Applet ;;
         layout-templates/*) type=Plasma/LayoutTemplate ;;
     esac
+    installed_path=${relative%/*}/$id
     operation=--install
     if [[ ${1:-} == --missing-only ]] && kpackagetool6 --type "$type" --show "$id" >/dev/null 2>&1; then
         operation=skip
-    elif [[ -e $data/$relative || -L $data/$relative ]]; then
-        if [[ ${1:-} == --missing-only ]] || installed_package_matches "$src" "$data/$relative"; then
+    elif [[ -e $data/$installed_path || -L $data/$installed_path ]]; then
+        if [[ ${1:-} == --missing-only ]] || installed_package_matches "$src" "$data/$installed_path"; then
             operation=skip
         else
             operation=--upgrade
@@ -57,6 +63,7 @@ for src in "${packages[@]}"; do
     fi
     operations+=("$operation")
     types+=("$type")
+    installed_paths+=("$installed_path")
 done
 
 if [[ ${1:-} == --check ]]; then
@@ -84,7 +91,7 @@ trap 'if [[ -n $stage ]]; then rm -rf -- "$stage"; fi' EXIT
 for i in "${!packages[@]}"; do
     src=${packages[i]}
     if [[ ${operations[i]} != skip && -f $src/$blur_dir/CMakeLists.txt ]]; then
-        command -v cmake >/dev/null || { printf '%s\n' '编译 Dock 背景模糊模块需要 CMake、C++ 编译器和 Qt 6 开发文件。' >&2; exit 1; }
+        command -v cmake >/dev/null || { printf '%s\n' '编译 Dock 原生模块需要 CMake、C++ 编译器、Qt 6、PlasmaQuick 和 KWayland 开发文件。' >&2; exit 1; }
         if [[ -z $stage ]]; then stage=$(mktemp -d); fi
         staged_package=$stage/${src#"$root/"}
         build=$stage/build/${src##*/}
@@ -101,22 +108,23 @@ for i in "${!packages[@]}"; do
     type=${types[i]}
     relative=${src#"$root/"}
     if [[ -n $stage && -d $stage/$relative ]]; then src=$stage/$relative; fi
+    installed_path=${installed_paths[i]}
     case ${operations[i]} in
         --install) kpackagetool6 --type "$type" --install "$src" ;;
         --upgrade)
-            previous=$backup/packages/$relative
+            previous=$backup/packages/$installed_path
             mkdir -p -- "$(dirname -- "$previous")"
-            cp -a -- "$data/$relative" "$previous"
+            cp -a -- "$data/$installed_path" "$previous"
             if ! kpackagetool6 --type "$type" --upgrade "$src"; then
                 # --upgrade 可能已移除旧包。把失败产物移到备份后恢复原包。
                 # --upgrade may have removed the old package. Move the failed installation into the backup before restoring the original package.
-                if [[ -e $data/$relative || -L $data/$relative ]]; then
-                    failed=$backup/failed/$relative
+                if [[ -e $data/$installed_path || -L $data/$installed_path ]]; then
+                    failed=$backup/failed/$installed_path
                     mkdir -p -- "$(dirname -- "$failed")"
-                    mv -T -- "$data/$relative" "$failed"
+                    mv -T -- "$data/$installed_path" "$failed"
                 fi
-                cp -a -- "$previous" "$data/$relative"
-                printf '升级失败，已恢复 %s。备份：%s\n' "$relative" "$backup" >&2
+                cp -a -- "$previous" "$data/$installed_path"
+                printf '升级失败，已恢复 %s。备份：%s\n' "$installed_path" "$backup" >&2
                 exit 1
             fi ;;
     esac

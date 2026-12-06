@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include <KWayland/Client/surface.h>
+#include <Plasma/Applet>
+#include <Plasma/Containment>
+#include <PlasmaQuick/ContainmentView>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusMetaType>
+#include <QDBusServiceWatcher>
 #include <QFile>
+#include <QGuiApplication>
 #include <QPainterPath>
 #include <QPointer>
 #include <QQmlContext>
@@ -7,15 +16,100 @@
 #include <QQmlExtensionPlugin>
 #include <QSaveFile>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QVariantList>
+#include <QWindow>
 #include <qqml.h>
 #include <optional>
+
+class TaskPanels : public QObject
+{
+public:
+    explicit TaskPanels(QGuiApplication *app)
+        : QObject(app)
+        , m_lampWatcher(QStringLiteral("org.plasma_desktop.MagicLamp"), QDBusConnection::sessionBus(),
+                        QDBusServiceWatcher::WatchForRegistration, this)
+    {
+        qDBusRegisterMetaType<QList<uint>>();
+        m_update.setSingleShot(true);
+        connect(&m_update, &QTimer::timeout, this, &TaskPanels::publish);
+        connect(&m_lampWatcher, &QDBusServiceWatcher::serviceRegistered, this, &TaskPanels::publish);
+        app->installEventFilter(this);
+        scheduleUpdate();
+    }
+
+protected:
+    bool eventFilter(QObject *object, QEvent *event) override
+    {
+        if ((event->type() == QEvent::PlatformSurface || event->type() == QEvent::Show)
+            && qobject_cast<PlasmaQuick::ContainmentView *>(object)) {
+            scheduleUpdate();
+        }
+        return false;
+    }
+
+private:
+    void scheduleUpdate()
+    {
+        m_update.start();
+    }
+
+    void publish()
+    {
+        QList<uint> taskManagers;
+        QList<uint> docks;
+        for (auto *window : QGuiApplication::allWindows()) {
+            auto *view = qobject_cast<PlasmaQuick::ContainmentView *>(window);
+            if (!view) {
+                continue;
+            }
+            connect(view, &PlasmaQuick::ContainmentView::containmentChanged, this, &TaskPanels::scheduleUpdate, Qt::UniqueConnection);
+            auto *containment = view->containment();
+            auto *surface = containment ? KWayland::Client::Surface::fromWindow(view) : nullptr;
+            if (!surface) {
+                continue;
+            }
+            connect(containment, &Plasma::Containment::appletAdded, this, &TaskPanels::scheduleUpdate, Qt::UniqueConnection);
+            connect(containment, &Plasma::Containment::appletRemoved, this, &TaskPanels::scheduleUpdate, Qt::UniqueConnection);
+            for (const auto *applet : containment->applets()) {
+                const QString id = applet->pluginMetaData().pluginId();
+                if (id == QStringLiteral("org.kde.plasma.icontasks") || id == QStringLiteral("org.kde.plasma.taskmanager")) {
+                    connect(applet, &Plasma::Applet::destroyedChanged, this, &TaskPanels::scheduleUpdate, Qt::UniqueConnection);
+                    if (!applet->destroyed()) {
+                        taskManagers.append(surface->id());
+                    }
+                } else if (id == QStringLiteral("org.plasma_desktop.applet9270a23fd3754b46be8e3873de8baacd")) {
+                    connect(applet, &Plasma::Applet::destroyedChanged, this, &TaskPanels::scheduleUpdate, Qt::UniqueConnection);
+                    if (!applet->destroyed()) {
+                        docks.append(surface->id());
+                    }
+                }
+            }
+        }
+        auto call = QDBusMessage::createMethodCall(QStringLiteral("org.plasma_desktop.MagicLamp"),
+            QStringLiteral("/TaskPanels"), QStringLiteral("org.plasma_desktop.MagicLamp.TaskPanels"), QStringLiteral("setPanels"));
+        call.setAutoStartService(false);
+        call << QVariant::fromValue(taskManagers) << QVariant::fromValue(docks);
+        QDBusConnection::sessionBus().send(call);
+    }
+
+    QDBusServiceWatcher m_lampWatcher;
+    QTimer m_update;
+};
 
 class DockRegion : public QObject
 {
     Q_OBJECT
 
 public:
+    DockRegion()
+    {
+        // Track the other panels even if the Dock applet is removed.
+        if (QGuiApplication::platformName().startsWith(QStringLiteral("wayland"))) {
+            static const auto panels = new TaskPanels(qGuiApp);
+        }
+    }
+
     ~DockRegion() override
     {
         resetFloatingPadding();

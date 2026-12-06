@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# 安装或更新当前源码中的五个组件。桌面预设由 init-desktop.sh 单独应用。
-# Install or update the five components in this source tree. Apply the desktop preset separately with init-desktop.sh.
+# 安装或更新当前源码中的所有组件。桌面预设由 init-desktop.sh 单独应用。
+# Install or update every component in this source tree. Apply the desktop preset separately with init-desktop.sh.
 set -euo pipefail
 umask 077
 
 case ${1:-} in
     -h|--help)
         printf '%s\n' '用法：bash install_all_plugin.sh' \
-            '安装或更新 Dock、my- Launcher、原生面板样式、KOS Bridge 和 KOS 窗口装饰。' \
+            '安装或更新 Dock、my- Launcher、原生面板样式、KOS Bridge、KOS 窗口装饰和神灯扩展。' \
             '需要升级 Plasma 小组件时，自动短暂停止并恢复受 systemd 管理的 Plasma Shell。' \
             'Arch Linux 缺少编译依赖时会先通过 sudo 补装。安装 KWin 插件也需要 sudo。' \
             'KWin 插件更新在重新登录后生效。'
@@ -24,7 +24,7 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 state=${XDG_STATE_HOME:-$HOME/.local/state}/my-plasma
 shell_service=plasma-plasmashell.service
 plasma_components=(my-launcher dock panel-style)
-kwin_components=(kos-bridge kos-decoration)
+kwin_components=(kos-bridge kos-decoration ex-magiclamp)
 for component in "${plasma_components[@]}" "${kwin_components[@]}"; do
     [[ -f $root/$component/install.sh ]] || die "缺少 $component/install.sh，请复制完整项目。"
 done
@@ -86,7 +86,7 @@ plan_plasma
 if [[ -f /etc/arch-release && -z ${CMAKE_PREFIX_PATH:-}${ECM_DIR:-}${VULKAN_SDK:-} ]] \
     && command -v pacman >/dev/null; then
     arch_deps=(base-devel cmake ninja extra-cmake-modules vulkan-headers kwin kdecoration
-               qt6-base qt6-declarative libplasma kwindowsystem kconfig kcoreaddons kcmutils wayland libepoxy libxcb)
+               qt6-base qt6-declarative libplasma kwayland kwindowsystem kconfig kcoreaddons kcmutils wayland libepoxy libdrm libxcb)
     missing=$(pacman -T "${arch_deps[@]}") || [[ $? -eq 127 ]] || die '无法检查 Arch Linux 编译依赖。'
     if [[ -n $missing ]]; then
         command -v sudo >/dev/null || die '补装 Arch Linux 编译依赖需要 sudo。'
@@ -99,8 +99,8 @@ if [[ -f /etc/arch-release && -z ${CMAKE_PREFIX_PATH:-}${ECM_DIR:-}${VULKAN_SDK:
     fi
 fi
 
-# 两个插件都编译成功后才开始更新，避免缺开发包时只更新一半。
-# Build both plugins before updating either one so missing development packages cannot cause a partial update.
+# 所有 KWin 插件都编译成功后才开始更新，避免缺开发包时只更新一部分。
+# Stage all KWin plugins before installing any of them so missing build dependencies cannot cause a partial update.
 for component in "${kwin_components[@]}"; do
     printf '\n正在编译 %s…\n' "$component"
     bash "$root/$component/install.sh" --stage-only \
@@ -131,4 +131,5 @@ if $restore_shell; then
     restore_shell=false
 fi
 
-printf '\n五个组件已就绪。KWin 插件更新请注销并重新登录后使用。\n'
+printf '\n%d 个组件已就绪。KWin 插件更新请注销并重新登录后使用。\n' \
+    "$(( ${#plasma_components[@]} + ${#kwin_components[@]} ))"

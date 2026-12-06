@@ -50,19 +50,6 @@ function maxStripes() {
     return Math.min(tasks.plasmoid.configuration.maxStripes, Math.max(1, Math.floor(length / minimum)));
 }
 
-function optimumCapacity(width, height) {
-    const length = tasks.vertical ? height : width;
-    const maximum = tasks.vertical ? preferredMaxHeight() : preferredMaxWidth();
-
-    if (!tasks.vertical) {
-        //  Fit more tasks in this case, that is possible to cut text, before combining tasks.
-        // 此时可以截短文字，尽量多容纳几个任务，再考虑合并任务。
-        return Math.ceil(length / maximum) * maxStripes() + 1;
-    }
-
-    return Math.floor(length / maximum) * maxStripes();
-}
-
 function preferredMinWidth() {
     if (isIconsOnly()) {
         return getIconSize();
@@ -132,25 +119,6 @@ function preferredMinHeight() {
     // TODO FIXME UPSTREAM: Port to proper font metrics for descenders once we have access to them.
     // 上游待修复。能够取得实际字体度量后，改用它计算下伸部。
     return Kirigami.Units.iconSizes.sizeForLabels + 4;
-}
-
-function preferredMaxHeight() {
-    if (isIconsOnly()) {
-        return getIconSize();
-    }
-    if (tasks.vertical) {
-        let taskPreferredSize = Math.max(Kirigami.Units.iconSizes.sizeForLabels,
-                                         Kirigami.Units.iconSizes.medium);
-        return verticalMargins() +
-            Math.min(
-                tasks.width / maxStripes(),
-                taskPreferredSize);
-    } else {
-        return verticalMargins() +
-            Math.min(
-                Kirigami.Units.iconSizes.small * 3,
-                Kirigami.Units.iconSizes.sizeForLabels * 3);
-    }
 }
 
 function preferredHeightInPopup() {

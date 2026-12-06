@@ -29,6 +29,9 @@ add_library(kos_decoration MODULE
     shared/contour.cpp
 )
 
+# main.cpp 通过插件工厂宏嵌入 JSON，元数据单独改动时也要重新编译。
+set_property(SOURCE main.cpp APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/metadata.json")
+
 target_link_libraries(kos_decoration PRIVATE
     Qt6::Core
     Qt6::Gui

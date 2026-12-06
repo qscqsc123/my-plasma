@@ -22,7 +22,6 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.workspace.trianglemousefilter
 
 import org.kde.taskmanager as TaskManager
-import "code/LayoutMetrics.js" as LayoutMetrics
 import "code/TaskTools.js" as TaskTools
 import org.kde.plasma.workspace.dbus as DBus
 
@@ -545,7 +544,7 @@ PlasmoidItem {
 
     Loader {
         id: nativePanel
-        active: panelWidgets.panelViewItem !== null && (tasks.wantsNativeGlassBlur || tasks.useCustomScreenEdgeDistance)
+        active: panelWidgets.panelViewItem !== null
         source: active ? "DockNativePanel.qml" : ""
         onLoaded: tasks.updateFloatingPadding()
     }
@@ -691,22 +690,14 @@ PlasmoidItem {
         filterByActivity: Plasmoid.configuration.showOnlyCurrentActivity
         filterNotMinimized: Plasmoid.configuration.showOnlyMinimized
 
-        hideActivatedLaunchers: tasks.iconsOnly || Plasmoid.configuration.hideLauncherOnStart
+        hideActivatedLaunchers: true
         sortMode: sortModeEnumValue(Plasmoid.configuration.sortingStrategy)
-        launchInPlace: tasks.iconsOnly && Plasmoid.configuration.sortingStrategy === 1
-        separateLaunchers: {
-            if (!tasks.iconsOnly && !Plasmoid.configuration.separateLaunchers
-                && Plasmoid.configuration.sortingStrategy === 1) {
-                return false;
-            }
-
-            return true;
-        }
+        launchInPlace: Plasmoid.configuration.sortingStrategy === 1
+        separateLaunchers: true
 
         groupMode: groupModeEnumValue(Plasmoid.configuration.groupingStrategy)
-        groupInline: !Plasmoid.configuration.groupPopups && !tasks.iconsOnly
-        groupingWindowTasksThreshold: (Plasmoid.configuration.onlyGroupWhenFull && !tasks.iconsOnly
-            ? LayoutMetrics.optimumCapacity(tasks.width, tasks.height) + 1 : -1)
+        groupInline: false
+        groupingWindowTasksThreshold: -1
 
         onLauncherListChanged: {
             Plasmoid.configuration.launchers = launcherList;

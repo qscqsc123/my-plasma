@@ -1,0 +1,15 @@
+{
+    "KPlugin": {
+        "Name": "ex-magiclamp",
+        "Name[zh_CN]": "ex-magiclamp（神灯扩展）",
+        "Description": "Minimize to the task manager and restore from the clicked icon",
+        "Description[zh_CN]": "优先收向任务管理器，从点击的图标恢复窗口",
+        "Category": "Appearance",
+        "License": "GPL-2.0-or-later",
+        "EnabledByDefault": false
+    },
+    "X-KDE-ConfigModule": "ex-magiclamp-config",
+    "org.kde.kwin.effect": {
+        "exclusiveGroup": "minimize"
+    }
+}

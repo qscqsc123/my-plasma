@@ -59,4 +59,11 @@ if ! cmp -s -- "$staged" "$destination"; then
 else
     printf 'KOS 窗口装饰已是当前版本。\n'
 fi
-printf 'KOS 窗口装饰已安装。注销并重新登录后，在「系统设置 → 窗口装饰」选择 KOS。\n'
+
+# 系统设置按插件 ID 和主题名定位当前选项，升级时同步旧主题名。
+if command -v kreadconfig6 >/dev/null && command -v kwriteconfig6 >/dev/null \
+    && [[ $(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key library) == kos_decoration ]] \
+    && [[ $(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme) == KOS ]]; then
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme kos-decoration
+fi
+printf 'kos-decoration 已安装。注销并重新登录后，在「系统设置 → 窗口装饰」选择 kos-decoration。\n'

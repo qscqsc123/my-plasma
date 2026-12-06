@@ -34,7 +34,7 @@ for arg in "$@"; do
                 '套用默认主屏布局，自动创建顶栏和 Dock。只安装或更新组件请用 bash install_all_plugin.sh。' \
                 '  --check           只检查，不下载或修改布局配置' \
                 '  --replace-panels  允许替换主屏已有面板（先备份）' \
-                '  --with-kwin       同时启用已安装的 KOS 插件，不编译或进行系统级安装'
+                '  --with-kwin       启用已安装的 KOS Bridge、KOS 窗口装饰和神灯扩展'
             exit 0 ;;
         *) die "未知选项：$arg" ;;
     esac
@@ -53,10 +53,9 @@ $(<"$root/current-desktop.js")"
 
 if $with_kwin; then
     command -v kwriteconfig6 >/dev/null || die '缺少 kwriteconfig6。'
-    # Bridge 必须已出现在 KWin 列表，装饰插件必须在 Qt 的插件路径中。
-    # Bridge must appear in the KWin effect list, and the decoration plugin must be on the Qt plugin path.
     effects=$(qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.listOfEffects) || die '无法查询 KWin 特效。'
     grep -Fxq kos_bridge <<<"$effects" || die 'KWin 没有识别 kos_bridge，请按 kos-bridge/README.md 安装并重新登录。'
+    grep -Fxq ex-magiclamp <<<"$effects" || die 'KWin 没有识别 ex-magiclamp，请按 ex-magiclamp/README.md 安装并重新登录。'
     plugin_dir=''
     for tool in qtpaths6 /usr/lib/qt6/bin/qtpaths6 /usr/lib64/qt6/bin/qtpaths6; do
         if command -v "$tool" >/dev/null; then plugin_dir=$("$tool" --query QT_INSTALL_PLUGINS); break; fi
@@ -78,7 +77,7 @@ if [[ $mode == check ]]; then
     if grep -Fxq MY_PLASMA_NEEDS_REPLACE <<<"$preview"; then
         printf '%s\n' '本次只检查；要替换主屏面板，正式初始化请加 --replace-panels。'
     fi
-    $with_kwin && printf '%s\n' 'KOS 插件文件和特效可用。'
+    $with_kwin && printf '%s\n' 'KOS Bridge、KOS 窗口装饰和神灯扩展可用。'
     exit 0
 fi
 if grep -Fxq MY_PLASMA_NEEDS_REPLACE <<<"$preview"; then
@@ -128,16 +127,26 @@ fi
 grep -Eq '^MY_PLASMA_(APPLIED|UNCHANGED)$' <<<"$result" || die '布局未应用。'
 
 if $with_kwin; then
-    # 应用覆盖规则已经编入 Bridge，初始化只设置 KWin 的插件开关。
-    # Application overrides are built into Bridge. Initialization only sets the KWin plugin options.
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library kos_decoration
-    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme KOS
+    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme kos-decoration
     kwriteconfig6 --file kwinrc --group Plugins --key kos_bridgeEnabled --type bool true
+    # 桌面特效界面会处理最小化动画的互斥，直接改配置时要同步关闭其他选项。
+    for effect in magiclamp scale squash my_plasma_magiclamp my_plasma_magiclamp_ex; do
+        if grep -Fxq "$effect" <<<"$effects"; then
+            kwriteconfig6 --notify --file kwinrc --group Plugins --key "${effect}Enabled" --type bool false
+        fi
+    done
+    kwriteconfig6 --notify --file kwinrc --group Plugins --key ex-magiclampEnabled --type bool true
     qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure
     if [[ $(qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded kos_bridge) == true ]]; then
         qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect kos_bridge
-        printf '%s\n' 'KOS Bridge 已加载，窗口装饰已设为 KOS。'
+        printf '%s\n' 'KOS Bridge 已加载，窗口装饰已设为 kos-decoration。'
     else
         printf '%s\n' 'KOS 设置已保存；请重新登录后检查 KOS Bridge 是否加载。' >&2
+    fi
+    if [[ $(qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded ex-magiclamp) == true ]]; then
+        printf '%s\n' 'ex-magiclamp（神灯扩展）已加载。'
+    else
+        printf '%s\n' '神灯扩展设置已保存。若尚未生效，请重新登录。'
     fi
 fi

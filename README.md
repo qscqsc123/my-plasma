@@ -1,16 +1,16 @@
 # My Plasma
 
-五个可以单独安装的 KDE Plasma 6 组件。不用换全局主题，也不用全部安装。
+六个可以单独安装的 KDE Plasma 6 组件。不用换全局主题，也不用全部安装。
 
 ## 一键安装或更新全部组件
 
 在项目根目录用普通用户运行 `bash install_all_plugin.sh`。它会安装缺少的组件、更新有变化的组件，沿用当前面板布局。
 
-已有安装时，可运行 `bash updata_all_plugin.sh`，用当前源码升级这五个组件。
+已有安装时，可运行 `bash updata_all_plugin.sh`，用当前源码升级这六个组件。
 
 - **编译依赖**在 Arch Linux 上会先检查，缺少时会通过 `sudo pacman` 补装。其他发行版请先装对应的开发包。如果提供了自定义 CMake SDK 路径，脚本会使用该环境编译。
 - **Dock、my- Launcher 和面板样式**有更新时，脚本会先停 Plasma Shell，备份布局再更新，最后自动恢复 Shell。顶栏和 Dock 会暂时消失。若 Shell 由其他方式启动，按提示先手动停止，再重跑脚本。
-- **两个 KOS 插件**先编译，再通过 `sudo` 安装。装完注销并重新登录，KWin 才会加载新版。初次安装请到系统设置启用 KOS Bridge 并选择 KOS 窗口装饰。
+- **三个 KWin 插件**先编译，再通过 `sudo` 安装。装完注销并重新登录，可在系统设置启用 KOS Bridge、KOS 窗口装饰和神灯。
 - **只更新 KOS Bridge**：运行 `bash kos-bridge/install.sh`，然后注销并重新登录。项目的应用覆盖规则已编入插件，已有手动调整和自定义规则仍有效。
 
 想自动创建默认顶栏和 Dock，再按[默认布局](#用项目的默认布局)使用 `init-desktop.sh`。
@@ -26,8 +26,9 @@
 | [`panel-style/`](panel-style/README.md) | 美化现有面板，增加托盘收纳 | `bash panel-style/install.sh` |
 | [`kos-bridge/`](kos-bridge/README.md) | 给 Chrome、微信、QQ 等自己画标题栏的应用盖上三色按钮，也可处理窗口圆角 | `bash kos-bridge/install.sh` |
 | [`kos-decoration/`](kos-decoration/README.md) | 给 KDE 自己画标题栏的窗口换装饰，如 Konsole | `bash kos-decoration/install.sh` |
+| [`ex-magiclamp/`](ex-magiclamp/README.md) | 神灯扩展，优先收向任务管理器，从点击的图标恢复窗口 | `bash ex-magiclamp/install.sh` |
 
-Dock、my- Launcher 和面板样式不需要 `sudo`。两个 KOS 插件可以分别编译、安装，装完不会自动启用。只装 Bridge、继续用 Breeze 等装饰时，要按 [Bridge 的说明](kos-bridge/README.md#只使用-bridge)给指定应用打开覆盖。
+Dock、my- Launcher 和面板样式不需要 `sudo`。三个 KWin 插件各有安装脚本，安装后可在系统设置启用。只装 Bridge、继续用 Breeze 等装饰时，可给指定应用打开按钮覆盖。 [Bridge 设置说明](kos-bridge/README.md#只使用-bridge)
 
 如果 Bridge 的三色按钮盖偏了，可以右键点覆盖区域，拖动微调后按 **Enter** 保存。对于能通过 Linux 无障碍接口提供按钮位置的应用，Bridge 也能在后台自动纠偏。 [按钮位置调整说明](kos-bridge/README.md#调整按钮位置)
 
@@ -38,9 +39,9 @@ Dock、my- Launcher 和面板样式不需要 `sudo`。两个 KOS 插件可以分
 | [`README.md`](README.md) | 本页：选组件、安装、换机、恢复备份。 |
 | [`.gitignore`](.gitignore) | 告诉 Git 不提交 `.build/`、`.stage/` 等编译产物，不影响安装。 |
 | [`LICENSE`](LICENSE) | 项目的 GPL v2 许可证原文；第三方组件随附的许可证也要保留。 |
-| [`install_all_plugin.sh`](install_all_plugin.sh) | 一次安装或更新五个组件，沿用现有桌面布局。 |
-| [`updata_all_plugin.sh`](updata_all_plugin.sh) | 升级入口，调用全量安装器更新五个组件。 |
-| [`init-desktop.sh`](init-desktop.sh) | 补装布局所需的 Plasma 小组件，然后创建默认顶栏和 Dock。已安装的包直接沿用。 |
+| [`install_all_plugin.sh`](install_all_plugin.sh) | 一次安装或更新六个组件，沿用现有桌面布局。 |
+| [`updata_all_plugin.sh`](updata_all_plugin.sh) | 升级入口，调用全量安装器更新六个组件。 |
+| [`init-desktop.sh`](init-desktop.sh) | 补装 Plasma 小组件，创建默认顶栏和 Dock，也可启用已安装的 KWin 插件。 |
 | [`current-desktop.js`](current-desktop.js) | 默认布局的定义：主屏顶栏、底部 Dock、固定图标顺序和托盘收纳。由初始化脚本交给 Plasma 执行，不用手动运行。 |
 
 ## 换机：选一种方式
@@ -49,10 +50,10 @@ Dock、my- Launcher 和面板样式不需要 `sudo`。两个 KOS 插件可以分
 
 ### 用 Konsave 搬现有布局
 
-Konsave 能搬面板、Dock 图标顺序、托盘设置和用户目录下的小组件。它不会安装应用或系统级 KOS 插件。
+Konsave 能搬面板、Dock 图标顺序、托盘设置和用户目录下的小组件。应用和系统级 KWin 插件需另行安装。
 
 1. **旧机**：运行 `konsave -s my-plasma`、`konsave -e my-plasma`，把生成的 `.knsv` 复制过去。微信、QQ、网易云音乐、FlClash、Magpie 和 VS Code 智能体的规则内置在 Bridge 插件中，不用另行备份。
-2. **新机**：先装需要的应用；用到 KOS 时，在新机重新编译安装对应插件。未随归档导出的小组件也要另装，不用手动添加面板。导入前用 `konsave -s before-import` 和 `konsave -e before-import` 备份新机配置和用户组件。
+2. **新机**：先装需要的应用，在新机重新编译安装要用的 KWin 插件。未随归档导出的小组件也要另装，不用手动添加面板。导入前用 `konsave -s before-import` 和 `konsave -e before-import` 备份新机配置和用户组件。
 3. 运行 `konsave -i /路径/my-plasma.knsv` 导入，再用 `konsave -l` 查看名称。导入会覆盖同名用户资源，请只导入可信归档。
 4. 保持终端打开，运行 `systemctl --user stop plasma-plasmashell.service` 停止 Shell，再运行 `konsave -a my-plasma` 应用布局，最后注销并重新登录。没有这个服务时，按发行版的方法停止 Shell。
 
@@ -72,9 +73,9 @@ Konsave 能搬面板、Dock 图标顺序、托盘设置和用户目录下的小�
 这会创建 **28 像素顶栏**和**底部居中的悬浮 Dock**，并套用预设的图标顺序与托盘收纳，不会搬你后来做的调整。请在目标机的 Plasma Wayland 会话中，从项目根目录运行：
 
 1. `bash init-desktop.sh --check`：只检查，不安装、不改布局。
-2. `bash init-desktop.sh --replace-panels`：先备份，再替换**主屏面板**。不动其他屏幕的面板；重复运行不会再建一套。若已装好两个 KOS 插件，可在这条命令后加 `--with-kwin` 一并启用。
+2. `bash init-desktop.sh --replace-panels` 会先备份，再替换**主屏面板**。不动其他屏幕的面板，重复运行不会再建一套。加 `--with-kwin` 可一并启用已安装的 KOS Bridge、KOS 窗口装饰和神灯扩展。
 
-初始化会补装缺少的 my- Launcher、Dock、面板样式和 Dock 面板模板。两个 KOS 插件请先用 `bash install_all_plugin.sh` 或各自的安装脚本装好。
+初始化会补装缺少的 my- Launcher、Dock、面板样式和 Dock 面板模板。使用 `--with-kwin` 前，先用 `bash install_all_plugin.sh` 或各自的安装脚本装好三个 KWin 插件。
 
 ### 恢复初始化前的布局
 
