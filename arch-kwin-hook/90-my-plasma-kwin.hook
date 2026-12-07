@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = kwin
+
+[Action]
+Description = Rebuilding KOS Bridge and ex-magiclamp for the updated KWin...
+When = PostTransaction
+Exec = /usr/bin/flock /usr/local/lib/my-plasma-kwin-hook/lock /usr/bin/env -i PATH=/usr/bin LC_ALL=C.UTF-8 /usr/bin/bash /usr/local/lib/my-plasma-kwin-hook/current/arch-kwin-hook/rebuild.sh

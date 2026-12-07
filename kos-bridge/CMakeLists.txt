@@ -70,6 +70,9 @@ target_link_libraries(kos_bridge PRIVATE
 )
 target_include_directories(kos_bridge PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 
+# KWin 版本写入 MOC 生成的插件接口，SDK 版本变化时需要重新生成并编译。
+target_compile_definitions(kos_bridge PRIVATE "KOS_BUILD_KWIN_VERSION=\"${KWin_VERSION}\"")
+
 add_library(kos_bridge_config MODULE
     bridgeconfig.cpp
     windowbuttons/windowrules.cpp

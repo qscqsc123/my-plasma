@@ -11,6 +11,7 @@ case ${1:-} in
             '安装或更新 Dock、my- Launcher、原生面板样式、KOS Bridge、KOS 窗口装饰和神灯扩展。' \
             '需要升级 Plasma 小组件时，自动短暂停止并恢复受 systemd 管理的 Plasma Shell。' \
             'Arch Linux 缺少编译依赖时会先通过 sudo 补装。安装 KWin 插件也需要 sudo。' \
+            'Arch Linux 会一并安装或更新 KWin 的 pacman 升级钩子。' \
             'KWin 插件更新在重新登录后生效。'
         exit 0 ;;
     '') [[ $# -eq 0 ]] || exit 2 ;;
@@ -25,6 +26,14 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}/my-plasma
 shell_service=plasma-plasmashell.service
 plasma_components=(my-launcher dock panel-style)
 kwin_components=(kos-bridge kos-decoration ex-magiclamp)
+arch_linux=false
+if [[ -f /etc/arch-release ]] && command -v pacman >/dev/null; then
+    arch_linux=true
+    for file in install.sh rebuild.sh 90-my-plasma-kwin.hook; do
+        [[ -f $root/arch-kwin-hook/$file ]] || die "缺少 arch-kwin-hook/$file，请复制完整项目。"
+    done
+    command -v sudo >/dev/null || die '安装或更新 KWin 升级钩子需要 sudo。'
+fi
 for component in "${plasma_components[@]}" "${kwin_components[@]}"; do
     [[ -f $root/$component/install.sh ]] || die "缺少 $component/install.sh，请复制完整项目。"
 done
@@ -83,8 +92,7 @@ plan_plasma
 # 显式提供开发环境时交给 CMake 查找，方便从独立 SDK 编译。
 # Arch separates runtime packages from build dependencies. Ask pacman which dependencies are already satisfied, including by alternative providers.
 # When a development environment is specified explicitly, let CMake find the dependencies so an independent SDK can be used.
-if [[ -f /etc/arch-release && -z ${CMAKE_PREFIX_PATH:-}${ECM_DIR:-}${VULKAN_SDK:-} ]] \
-    && command -v pacman >/dev/null; then
+if $arch_linux && [[ -z ${CMAKE_PREFIX_PATH:-}${ECM_DIR:-}${VULKAN_SDK:-} ]]; then
     arch_deps=(base-devel cmake ninja extra-cmake-modules vulkan-headers kwin kdecoration
                qt6-base qt6-declarative libplasma kwayland kwindowsystem kconfig kcoreaddons kcmutils wayland libepoxy libdrm libxcb)
     missing=$(pacman -T "${arch_deps[@]}") || [[ $? -eq 127 ]] || die '无法检查 Arch Linux 编译依赖。'
@@ -129,6 +137,12 @@ done
 if $restore_shell; then
     systemctl --user start "$shell_service"
     restore_shell=false
+fi
+
+if $arch_linux; then
+    printf '\n正在安装或更新 KWin 升级钩子…\n'
+    sudo /usr/bin/bash "$root/arch-kwin-hook/install.sh" \
+        || die '组件已安装，但 KWin 升级钩子更新失败。请查看上方错误。'
 fi
 
 printf '\n%d 个组件已就绪。KWin 插件更新请注销并重新登录后使用。\n' \

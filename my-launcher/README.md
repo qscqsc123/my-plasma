@@ -4,7 +4,7 @@
 
 从项目根目录运行 `bash my-launcher/install.sh`。只复制了本目录时，在目录中运行 `bash install.sh`。新装后，在「添加小组件」中搜索 **my- Launcher**。模块需要 CMake、C++ 编译器以及 Qt 6、Plasma 和 KWindowSystem 的开发文件。Arch Linux 上对应 `base-devel`、`cmake`、`extra-cmake-modules`、`qt6-base`、`qt6-declarative`、`libplasma`、`kwindowsystem` 和 `vulkan-headers`。
 
-单独升级前先停止 Plasma Shell，运行同一安装命令，再启动 Shell。项目根目录的 `bash updata_all_plugin.sh` 会自动处理由 systemd 管理的 Shell。组件保留 `TahoeLauncher` 插件 ID，原有实例的位置和设置可以沿用。
+单独升级前先停止 Plasma Shell，运行同一安装命令，再启动 Shell。项目根目录的 `bash install_all_plugin.sh` 会自动处理由 systemd 管理的 Shell。组件保留 `TahoeLauncher` 插件 ID，原有实例的位置和设置可以沿用。
 
 点击启动器图标即可打开液态玻璃弹窗。右键图标，在 **设置 → 外观** 中可独立调节系统模糊、颜色、不透明度、高光、描边和圆角，也可关闭液态玻璃以恢复 Plasma 主题底板。
 

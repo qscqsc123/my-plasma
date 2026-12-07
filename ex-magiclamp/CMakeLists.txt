@@ -24,6 +24,9 @@ set_target_properties(ex-magiclamp PROPERTIES PREFIX "")
 set_property(TARGET ex-magiclamp APPEND PROPERTY AUTOMOC_MACRO_NAMES
     KWIN_EFFECT_FACTORY_SUPPORTED_ENABLED)
 
+# KWin 版本写入 MOC 生成的插件接口，SDK 版本变化时需要重新生成并编译。
+target_compile_definitions(ex-magiclamp PRIVATE "MAGICLAMP_BUILD_KWIN_VERSION=\"${KWin_VERSION}\"")
+
 # KWin 6.6 passes a timestamp to the paint hook. Detect the signature for backports as well.
 get_target_property(kwin_include_dirs KWin::kwin INTERFACE_INCLUDE_DIRECTORIES)
 find_path(kwin_effect_include_dir effect/effect.h PATHS ${kwin_include_dirs} NO_DEFAULT_PATH REQUIRED)

@@ -6,14 +6,22 @@
 
 在项目根目录用普通用户运行 `bash install_all_plugin.sh`。它会安装缺少的组件、更新有变化的组件，沿用当前面板布局。
 
-已有安装时，可运行 `bash updata_all_plugin.sh`，用当前源码升级这六个组件。
+以后更新项目源码后，再运行同一条命令即可升级。
 
 - **编译依赖**在 Arch Linux 上会先检查，缺少时会通过 `sudo pacman` 补装。其他发行版请先装对应的开发包。如果提供了自定义 CMake SDK 路径，脚本会使用该环境编译。
 - **Dock、my- Launcher 和面板样式**有更新时，脚本会先停 Plasma Shell，备份布局再更新，最后自动恢复 Shell。顶栏和 Dock 会暂时消失。若 Shell 由其他方式启动，按提示先手动停止，再重跑脚本。
 - **三个 KWin 插件**先编译，再通过 `sudo` 安装。装完注销并重新登录，可在系统设置启用 KOS Bridge、KOS 窗口装饰和神灯。
 - **只更新 KOS Bridge**：运行 `bash kos-bridge/install.sh`，然后注销并重新登录。项目的应用覆盖规则已编入插件，已有手动调整和自定义规则仍有效。
 
+如需在系统升级 KWin 后手动重编，运行 `bash install_all_plugin.sh`，也可以分别运行 `bash kos-bridge/install.sh` 和 `bash ex-magiclamp/install.sh`。安装后重新登录。KWin 接口有变动时，还可能需要更新项目源码。
+
 首次使用 Dock 时，在桌面进入编辑模式，选择 **添加面板 → plasma-dock**。要美化现有顶栏，可以添加面板样式小组件。 [Dock 安装说明](dock/README.md) · [面板样式说明](panel-style/README.md)
+
+### Arch Linux 上随 KWin 自动更新特效
+
+在 Arch Linux 上运行 `bash install_all_plugin.sh` 会一并安装或更新 KWin 升级钩子。以后 `pacman -Syu` 升级 `kwin` 时，pacman 会在软件包事务结束后重编和安装 KOS Bridge、ex-magiclamp 及其配置模块。新插件在下次登录时加载，已有设置继续有效。
+
+全量安装器会用当前源码刷新钩子的快照。也可单独运行 `sudo bash arch-kwin-hook/install.sh` 安装钩子或刷新快照。如果编译失败，先按 pacman 输出修复，或用各组件的安装脚本手动重编。删除 `/etc/pacman.d/hooks/90-my-plasma-kwin.hook` 可停用自动构建，下次运行全量安装器时会重新安装钩子。
 
 ## 选一个装
 
@@ -39,8 +47,7 @@ Dock、my- Launcher 和面板样式不需要 `sudo`。三个 KWin 插件各有�
 | [`README.md`](README.md) | 本页：选组件、安装、换机、恢复备份。 |
 | [`.gitignore`](.gitignore) | 告诉 Git 不提交 `.build/`、`.stage/` 等编译产物，不影响安装。 |
 | [`LICENSE`](LICENSE) | 项目的 GPL v2 许可证原文；第三方组件随附的许可证也要保留。 |
-| [`install_all_plugin.sh`](install_all_plugin.sh) | 一次安装或更新六个组件，沿用现有桌面布局。 |
-| [`updata_all_plugin.sh`](updata_all_plugin.sh) | 升级入口，调用全量安装器更新六个组件。 |
+| [`install_all_plugin.sh`](install_all_plugin.sh) | 一次安装或更新六个组件，沿用现有桌面布局。Arch Linux 上同时安装或更新 KWin 升级钩子。 |
 
 ## 换机
 
