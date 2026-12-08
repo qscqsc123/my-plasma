@@ -144,6 +144,8 @@ PlasmoidItem {
         panel: style.panelSurface?.containment ?? null
         panelBackground: style.customBackground ? background : panel
         active: Plasmoid.configuration.taskStyleEnabled
+        iconSize: Plasmoid.configuration.taskIconSize
+        iconSpacing: Plasmoid.configuration.taskIconSpacing
         rounding: Plasmoid.configuration.taskIconRounding / 100
     }
 

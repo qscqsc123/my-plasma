@@ -25,6 +25,8 @@ KCM.SimpleKCM {
     property alias cfg_bottomRightRadius: bottomRight.value
     property alias cfg_backgroundOpacity: opacityPercent.value
     property alias cfg_taskStyleEnabled: taskStyle.checked
+    property alias cfg_taskIconSize: taskSize.value
+    property alias cfg_taskIconSpacing: taskSpacing.value
     // Keep the existing configuration key so saved percentages also apply to the background.
     // 保留现有配置键，让已保存的百分比也适用于背景。
     property alias cfg_taskIconRounding: taskBackground.value
@@ -153,7 +155,25 @@ KCM.SimpleKCM {
 
         Controls.CheckBox {
             id: taskStyle
-            text: i18n("自定义任务图标尺寸和背景")
+            text: i18n("自定义图标任务管理器")
+        }
+
+        Controls.SpinBox {
+            id: taskSize
+            Kirigami.FormData.label: i18n("任务图标大小（逻辑像素，0 为自动）：")
+            enabled: taskStyle.checked
+            from: 0
+            to: 64
+            editable: true
+        }
+
+        Controls.SpinBox {
+            id: taskSpacing
+            Kirigami.FormData.label: i18n("任务图标额外间距（逻辑像素）：")
+            enabled: taskStyle.checked
+            from: -32
+            to: 32
+            editable: true
         }
 
         Controls.SpinBox {

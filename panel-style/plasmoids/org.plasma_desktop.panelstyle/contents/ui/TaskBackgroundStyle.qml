@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 pragma ComponentBehavior: Bound
 
-// 接管原生任务图标的悬停和选中底框，退出时恢复原样。
-// Style the native task icons' hover and selection backgrounds, then restore the originals on exit.
+// 调整原生任务图标的尺寸、网格间距和背景，退出时恢复原生绑定。
+// Adjust native task icon sizes, grid spacing and backgrounds with reversible bindings.
 import QtQuick
 import QtQuick.Effects
 import QtQml.Models
+import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import org.kde.ksvg as KSvg
@@ -16,6 +17,8 @@ Item {
     required property ContainmentItem panel
     required property Item panelBackground
     required property bool active
+    required property int iconSize
+    required property int iconSpacing
     required property real rounding
 
     readonly property var taskManagers: {
@@ -35,7 +38,39 @@ Item {
             id: manager
             required property Item modelData
             readonly property Item taskList: modelData?.taskList ?? null
+            readonly property bool vertical: modelData?.vertical ?? false
+            readonly property bool customSpacing: style.iconSpacing !== 0
+                && taskList?.columnSpacing !== undefined && taskList?.widthOccupation !== undefined
             property list<Item> masks
+
+            function lengthWithSpacing(): real {
+                const count = taskList?.count ?? 0;
+                const slots = Math.min(count, (vertical ? taskList?.rows : taskList?.columns) ?? 0);
+                const occupation = vertical ? taskList?.heightOccupation : taskList?.widthOccupation;
+                if (slots <= 0 || !(occupation > 0)) {
+                    return 0;
+                }
+                // 原生网格的主轴最大长度只统计任务自身，再为格子之间的间距留出空间。
+                const total = taskList.children.reduce((sum, child) => {
+                    const maximum = vertical ? child.Layout.maximumHeight : child.Layout.maximumWidth;
+                    return sum + (Number.isFinite(maximum) ? maximum : 0);
+                }, 0);
+                return Math.max(0, Math.round(total / occupation) + (slots - 1) * style.iconSpacing);
+            }
+
+            Binding {
+                target: manager.taskList
+                property: manager.vertical ? "rowSpacing" : "columnSpacing"
+                value: style.iconSpacing
+                when: manager.customSpacing
+            }
+
+            Binding {
+                target: manager.taskList?.Layout ?? null
+                property: manager.vertical ? "maximumHeight" : "maximumWidth"
+                value: manager.lengthWithSpacing()
+                when: manager.customSpacing
+            }
 
             function syncMasks(): void {
                 const frames = [];
@@ -125,8 +160,14 @@ Item {
                 Binding {
                     target: maskItem.icon
                     property: "scale"
-                    value: Math.min(1, maskItem.diameter * 0.72 / Math.max(1,
-                        maskItem.icon?.paintedWidth ?? 0, maskItem.icon?.paintedHeight ?? 0))
+                    value: {
+                        const painted = Math.max(1, maskItem.icon?.paintedWidth ?? 0,
+                            maskItem.icon?.paintedHeight ?? 0);
+                        if (style.iconSize > 0) {
+                            return Math.min(style.iconSize, maskItem.diameter) / painted;
+                        }
+                        return Math.min(1, maskItem.diameter * 0.72 / painted);
+                    }
                     when: maskItem.icon !== null
                 }
 
