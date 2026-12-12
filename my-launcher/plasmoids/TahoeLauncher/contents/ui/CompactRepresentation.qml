@@ -38,16 +38,16 @@ Item {
 
         iconName: Plasmoid.configuration.icon
         customImage: root.useCustomButtonImage ? Plasmoid.configuration.customButtonImage.toString() : ""
-        active: mouseArea.containsMouse
+        active: launcherHover.hovered
     }
 
-    MouseArea
-    {
-        id: mouseArea
+    HoverHandler {
+        id: launcherHover
+        blocking: false
+    }
 
+    MouseArea {
         anchors.fill: parent
-
-        hoverEnabled: true
 
         onClicked: {
             dashWindow.visible = !dashWindow.visible;

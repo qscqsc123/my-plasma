@@ -18,9 +18,9 @@ Item {
         width: root.diameter * 0.88
         height: width
         radius: width * 0.24
-        color: root.active ? "#343c49" : "#252c37"
-        border.color: "#b0bbc9"
-        border.width: 1
+        color: root.active ? "#375982" : "#252c37"
+        border.color: root.active ? "#b9e1ff" : "#b0bbc9"
+        border.width: root.active ? 2 : 1
         visible: root.useContrastBackground
 
         Grid {
