@@ -25,27 +25,20 @@ import QtQuick.Layouts 1.15
 import org.kde.plasma.plasmoid 2.0
 import org.kde.plasma.core as PlasmaCore
 
-import org.kde.kirigami as Kirigami
-
 Item {
     id: root
 
     property QtObject dashWindow: null
     readonly property bool useCustomButtonImage: (Plasmoid.configuration.useCustomButtonImage && Plasmoid.configuration.customButtonImage.length != 0)
 
-    Kirigami.Icon {
-        id: buttonIcon
-
+    LauncherButtonIcon {
         width: Plasmoid.configuration.activationIndicator ? parent.width * 0.65 : parent.width
         height: Plasmoid.configuration.activationIndicator ? parent.height * 0.65 : parent.height
         anchors.centerIn: parent
 
-        source: useCustomButtonImage ? Plasmoid.configuration.customButtonImage : Plasmoid.configuration.icon
-
+        iconName: Plasmoid.configuration.icon
+        customImage: root.useCustomButtonImage ? Plasmoid.configuration.customButtonImage.toString() : ""
         active: mouseArea.containsMouse
-
-        smooth: true
-
     }
 
     MouseArea

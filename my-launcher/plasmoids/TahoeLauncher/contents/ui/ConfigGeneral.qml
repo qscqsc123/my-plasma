@@ -132,11 +132,12 @@ KCM.SimpleKCM {
           width: Kirigami.Units.iconSizes.large + fixedMargins.left + fixedMargins.right
           height: Kirigami.Units.iconSizes.large + fixedMargins.top + fixedMargins.bottom
 
-          Kirigami.Icon {
+            LauncherButtonIcon {
               anchors.centerIn: parent
               width: Kirigami.Units.iconSizes.large
               height: width
-              source: configGeneral.cfg_useCustomButtonImage ? configGeneral.cfg_customButtonImage : configGeneral.cfg_icon
+              iconName: configGeneral.cfg_icon
+              customImage: configGeneral.cfg_useCustomButtonImage ? configGeneral.cfg_customButtonImage.toString() : ""
           }
       }
 
