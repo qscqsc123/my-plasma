@@ -458,6 +458,11 @@ Item {
             readonly property Item applet: slot?.applet ?? null
             readonly property string widgetId: String(applet?.Plasmoid.id ?? "")
             readonly property bool inLane: group.inlineWidgets.some(entry => entry.slot === slot)
+            // inLane 只表示插在应用之间。首尾的原生面板槽也属于专用 Dock。
+            readonly property bool dockIcon: group.dedicatedPanel && !!applet
+                && applet.width > 0 && applet.height > 0
+                && (group.dock.vertical ? applet.height <= applet.width * 1.25
+                                        : applet.width <= applet.height * 1.25)
             readonly property bool hasDivider: group.dedicatedPanel && group.dividerWidgets.includes(widgetId)
             readonly property bool hasDividerAfter: group.dedicatedPanel && group.dividerWidgetsAfter.includes(widgetId)
             readonly property int dividerSpace: hasDivider ? group.dock.dividerSpan : 0
@@ -506,6 +511,48 @@ Item {
                 property: "opacity"
                 value: 0.5
                 when: adapter.slot !== null && group.draggedSlot === adapter.slot
+            }
+
+            // 玻璃后面的窗口随时可能变色。为图标提供与面板前景色相反的底板，
+            // 不依赖小组件内部的 Item 层级，也不改动原生图标源和鼠标区域。
+            readonly property Item widgetBackground: Rectangle {
+                parent: adapter.applet
+                anchors.centerIn: parent
+                width: Math.round(Math.min(parent?.width ?? 0, parent?.height ?? 0) * 0.82)
+                height: width
+                z: -1
+                visible: adapter.dockIcon
+                radius: width * 0.24
+                readonly property color foreground: Kirigami.Theme.textColor
+                readonly property bool lightIcon: 0.2126 * foreground.r + 0.7152 * foreground.g + 0.0722 * foreground.b > 0.5
+                color: lightIcon ? "#657388" : "#f1f4f8"
+                border.color: lightIcon ? "#aab6c7" : "#c0c9d6"
+                border.width: 1
+            }
+
+            // 原生小组件保留自己的交互，Dock 只在其显示位置绘制悬停轮廓。
+            readonly property Item widgetHoverArea: Item {
+                parent: adapter.applet
+                anchors.fill: parent
+                z: 1
+                visible: adapter.dockIcon && !group.editing && !group.draggedSlot
+                    && Plasmoid.configuration.taskHoverEffect
+
+                HoverHandler {
+                    id: widgetHover
+                    blocking: false
+                }
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: adapter.widgetBackground.width
+                    height: width
+                    visible: widgetHover.hovered
+                    radius: adapter.widgetBackground.radius
+                    color: Qt.alpha(Kirigami.Theme.highlightColor, 0.15)
+                    border.color: Kirigami.Theme.highlightColor
+                    border.width: 1
+                }
             }
 
             readonly property Item widgetSpace: Item {
