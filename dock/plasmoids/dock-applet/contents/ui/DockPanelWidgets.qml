@@ -82,6 +82,23 @@ Item {
     readonly property bool localOrderReversed: gridReversed !== (dock.rotation === 180)
     readonly property bool tasksMirrored: !dock.vertical && lane.LayoutMirroring.enabled
     readonly property bool tasksReversed: localOrderReversed !== tasksMirrored
+    // 从左至右（竖栏从上至下）排成连续的放大序列。面板和应用行可独立反向。
+    readonly property var zoomItems: {
+        const row = flowItems.map(item => item.widgetSlot ?? item);
+        if (dock.vertical ? dock.rotation === 180 : tasksMirrored) {
+            row.reverse();
+        }
+        if (!dedicatedPanel || !dockSlot) {
+            return row;
+        }
+        const outer = Array.from(outsideSlots);
+        const before = outer.filter(slot => slot.appletIndex < dockSlot.appletIndex).length;
+        if (gridReversed) {
+            outer.reverse();
+        }
+        outer.splice(gridReversed ? outer.length - before : before, 0, ...row);
+        return outer;
+    }
     readonly property bool hasWidgetBeforeFirstTask: tasksReversed ? widgetsAfter : widgetsBefore
     readonly property bool hasWidgetAfterLastTask: tasksReversed ? widgetsBefore : widgetsAfter
     readonly property int endDividerSpan: dock.showDividerAfterApps ? dock.dividerSpan : 0
@@ -222,9 +239,10 @@ Item {
         for (const slot of outsideSlots) {
             const bounds = sceneBounds(slot, false);
             const beforeDock = slot.appletIndex < (dockSlot?.appletIndex ?? 0);
-            const outerStart = (slot === outsideSlots[0] && beforeDock ? padding : 0)
+            const zoomMargin = adapters.get(slot)?.zoomMargin ?? 0;
+            const outerStart = zoomMargin + (slot === outsideSlots[0] && beforeDock ? padding : 0)
                 + (dividerWidgets.includes(String(slot.applet.Plasmoid.id)) ? dock.dividerSpan : 0);
-            const outerEnd = (slot === outsideSlots[outsideSlots.length - 1] && !beforeDock ? padding : 0)
+            const outerEnd = zoomMargin + (slot === outsideSlots[outsideSlots.length - 1] && !beforeDock ? padding : 0)
                 + (dividerWidgetsAfter.includes(String(slot.applet.Plasmoid.id)) ? dock.dividerSpan : 0);
             if (dock.vertical) {
                 top = Math.min(top, bounds.y - outerStart);
@@ -432,10 +450,11 @@ Item {
 
     component WidgetSeparator: Rectangle {
         required property bool trailingOnScreen
+        required property real zoomMargin
 
         width: group.dock.vertical ? group.contentSpan * 0.55 : 1
         height: group.dock.vertical ? 1 : group.contentSpan * 0.55
-        readonly property real offset: group.dock.dividerSpan / 2
+        readonly property real offset: group.dock.dividerSpan / 2 + zoomMargin
         x: group.dock.vertical ? ((parent?.width ?? 0) - width) / 2
             : (trailingOnScreen ? (parent?.width ?? 0) + offset : -offset) - width / 2
         y: group.dock.vertical
@@ -459,10 +478,12 @@ Item {
             readonly property string widgetId: String(applet?.Plasmoid.id ?? "")
             readonly property bool inLane: group.inlineWidgets.some(entry => entry.slot === slot)
             // inLane 只表示插在应用之间。首尾的原生面板槽也属于专用 Dock。
+            // 按静止占位判断图标，不依赖插件 ID，也不让放大后的尺寸反过来影响判断。
             readonly property bool dockIcon: group.dedicatedPanel && !!applet
-                && applet.width > 0 && applet.height > 0
-                && (group.dock.vertical ? applet.height <= applet.width * 1.25
-                                        : applet.width <= applet.height * 1.25)
+                && widgetGeometry.width > 0 && widgetGeometry.height > 0
+                && (group.dock.vertical ? widgetGeometry.height <= widgetGeometry.width * 1.25
+                                        : widgetGeometry.width <= widgetGeometry.height * 1.25)
+            readonly property real zoomMargin: widgetHover.extraSpan / 2
             readonly property bool hasDivider: group.dedicatedPanel && group.dividerWidgets.includes(widgetId)
             readonly property bool hasDividerAfter: group.dedicatedPanel && group.dividerWidgetsAfter.includes(widgetId)
             readonly property int dividerSpace: hasDivider ? group.dock.dividerSpan : 0
@@ -530,29 +551,27 @@ Item {
                 border.width: 1
             }
 
-            // 原生小组件保留自己的交互，Dock 只在其显示位置绘制悬停轮廓。
-            readonly property Item widgetHoverArea: Item {
+            readonly property DockIconHover widgetHover: DockIconHover {
+                parent: adapter.widgetGeometry
+                dock: group.dock
+                iconItem: adapter.slot
+                externalSpacing: true
+                dividerBefore: adapter.reversedOnScreen ? adapter.dividerSpaceAfter : adapter.dividerSpace
+                dividerAfter: adapter.reversedOnScreen ? adapter.dividerSpace : adapter.dividerSpaceAfter
+                enabled: adapter.dockIcon && !group.editing && !group.draggedSlot && !group.dock.dragSource
+            }
+
+            readonly property Item widgetHighlight: Rectangle {
                 parent: adapter.applet
-                anchors.fill: parent
+                anchors.centerIn: parent
                 z: 1
-                visible: adapter.dockIcon && !group.editing && !group.draggedSlot
-                    && Plasmoid.configuration.taskHoverEffect
-
-                HoverHandler {
-                    id: widgetHover
-                    blocking: false
-                }
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: adapter.widgetBackground.width
-                    height: width
-                    visible: widgetHover.hovered
-                    radius: adapter.widgetBackground.radius
-                    color: Qt.alpha(Kirigami.Theme.highlightColor, 0.15)
-                    border.color: Kirigami.Theme.highlightColor
-                    border.width: 1
-                }
+                width: adapter.widgetBackground.width
+                height: width
+                visible: adapter.widgetHover.hovered && Plasmoid.configuration.taskHoverEffect
+                radius: adapter.widgetBackground.radius
+                color: Qt.alpha(Kirigami.Theme.highlightColor, 0.15)
+                border.color: Kirigami.Theme.highlightColor
+                border.width: 1
             }
 
             readonly property Item widgetSpace: Item {
@@ -562,8 +581,8 @@ Item {
                 parent: adapter.inLane ? group.lane : null
                 Layout.row: group.dock.vertical ? Math.max(0, flowIndex) : 0
                 Layout.column: group.dock.vertical ? 0 : Math.max(0, flowIndex)
-                implicitWidth: group.dock.vertical ? group.dock.iconSize : adapter.widgetSpan
-                implicitHeight: group.dock.vertical ? adapter.widgetSpan : group.dock.iconSize
+                implicitWidth: group.dock.vertical ? group.dock.iconSize : adapter.widgetSpan + adapter.widgetHover.extraSpan
+                implicitHeight: group.dock.vertical ? adapter.widgetSpan + adapter.widgetHover.extraSpan : group.dock.iconSize
                 Layout.minimumWidth: implicitWidth
                 Layout.maximumWidth: implicitWidth
                 Layout.minimumHeight: implicitHeight
@@ -575,6 +594,7 @@ Item {
                 : group.gridReversed
             readonly property Item widgetGeometry: Item {
                 parent: adapter.slot
+                z: 2
                 readonly property point position: {
                     if (!adapter.inLane || !parent) {
                         return Qt.point(0, 0);
@@ -583,23 +603,34 @@ Item {
                     const bounds = group.sceneBounds(space, group.dock.rotation === 180);
                     const x = bounds.x - parent.Kirigami.ScenePosition.x;
                     const y = bounds.y - parent.Kirigami.ScenePosition.y;
-                    const offset = adapter.reversedOnScreen ? adapter.dividerSpaceAfter : adapter.dividerSpace;
+                    const offset = adapter.widgetHover.dividerBefore + adapter.zoomMargin;
                     return group.dock.vertical ? Qt.point(x, y + offset) : Qt.point(x + offset, y);
                 }
                 x: position.x
                 y: position.y
-                width: group.dock.vertical ? group.dock.iconSize : adapter.iconSpan
-                height: group.dock.vertical ? adapter.iconSpan : group.dock.iconSize
+                width: !adapter.inLane ? parent?.width ?? 0 : group.dock.vertical ? group.dock.iconSize : adapter.iconSpan
+                height: !adapter.inLane ? parent?.height ?? 0 : group.dock.vertical ? adapter.iconSpan : group.dock.iconSize
+            }
+
+            // 只放大小组件本身。与应用图标一样，靠屏幕边缘的一侧为基线，分隔线留在原高度。
+            readonly property Item iconGeometry: Item {
+                parent: adapter.slot
+                readonly property real growth: adapter.widgetHover.iconSize - group.dock.iconSize
+                readonly property real edgeOffset: adapter.widgetHover.positive ? 0 : -growth
+                x: adapter.widgetGeometry.x + (group.dock.vertical ? edgeOffset : -growth / 2) + adapter.widgetHover.liftX
+                y: adapter.widgetGeometry.y + (group.dock.vertical ? -growth / 2 : edgeOffset) + adapter.widgetHover.liftY
+                width: adapter.widgetGeometry.width + growth
+                height: adapter.widgetGeometry.height + growth
             }
 
             // Keep the native applet parent for its lifecycle and context menu. Its
             // real geometry follows the space reserved in the application row.
             // 保留小组件的原生父项，以维持其生命周期和右键菜单。实际几何尺寸和位置由应用图标行预留的空间决定。
-            readonly property Binding inlineGeometry: Binding {
+            readonly property Binding appletGeometry: Binding {
                 target: adapter.applet?.anchors ?? null
                 property: "fill"
-                value: adapter.widgetGeometry
-                when: adapter.inLane
+                value: adapter.iconGeometry
+                when: adapter.inLane || adapter.widgetHover.factor > 0
             }
             readonly property Binding inlineMinimum: Binding {
                 target: adapter.layoutHints
@@ -630,11 +661,13 @@ Item {
                 parent: adapter.inLane ? adapter.widgetGeometry : adapter.slot
                 visible: adapter.slot !== null && adapter.hasDivider
                 trailingOnScreen: adapter.reversedOnScreen
+                zoomMargin: adapter.zoomMargin
             }
             readonly property Item separatorAfter: WidgetSeparator {
                 parent: adapter.inLane ? adapter.widgetGeometry : adapter.slot
                 visible: adapter.slot !== null && adapter.hasDividerAfter
                 trailingOnScreen: !adapter.reversedOnScreen
+                zoomMargin: adapter.zoomMargin
             }
 
             function toggleSeparator(setting: string, widgetIds: var): void {
@@ -697,7 +730,7 @@ Item {
                     }
                     Component.onCompleted: {
                         for (const action of actions) {
-                            addMenuItem(menuItem.createObject(menu, { action }));
+                            addMenuItem(menuItem.createObject(menu, { menuAction: action }));
                         }
                     }
                     onStatusChanged: if (status === PlasmaExtras.Menu.Closed) destroy()
@@ -705,13 +738,13 @@ Item {
             }
             readonly property Component menuItem: Component {
                 PlasmaExtras.MenuItem {
-                    required property var action
-                    text: action.text
-                    icon: action.icon
-                    visible: action.visible
-                    enabled: action.enabled
-                    separator: !!action.separator
-                    onClicked: action.trigger()
+                    required property var menuAction
+                    text: menuAction.text
+                    icon: menuAction.icon
+                    visible: menuAction.visible
+                    enabled: menuAction.enabled
+                    separator: !!menuAction.separator
+                    onClicked: menuAction.trigger()
                 }
             }
 
@@ -744,8 +777,8 @@ Item {
                 property: group.dock.vertical ? "topMargin" : (group.gridReversed ? "rightMargin" : "leftMargin")
                 value: adapter.inLane ? -group.dock.iconSpacing
                     : (adapter.slot === group.outsideSlots[0] && adapter.slot.appletIndex < group.dockSlot?.appletIndex
-                        ? group.padding : 0) + adapter.dividerSpace
-                when: adapter.slot !== null && (adapter.inLane || adapter.hasDivider
+                        ? group.padding : 0) + adapter.dividerSpace + adapter.zoomMargin
+                when: adapter.slot !== null && (adapter.inLane || adapter.hasDivider || adapter.zoomMargin > 0
                     || (adapter.slot === group.outsideSlots[0] && adapter.slot.appletIndex < group.dockSlot?.appletIndex))
             }
 
@@ -754,8 +787,8 @@ Item {
                 property: group.dock.vertical ? "bottomMargin" : (group.gridReversed ? "leftMargin" : "rightMargin")
                 readonly property bool atEnd: adapter.slot !== null && adapter.slot === group.outsideSlots[group.outsideSlots.length - 1]
                     && adapter.slot.appletIndex > group.dockSlot?.appletIndex
-                value: (atEnd ? group.padding : 0) + adapter.dividerSpaceAfter
-                when: adapter.slot !== null && !adapter.inLane && (atEnd || adapter.hasDividerAfter)
+                value: (atEnd ? group.padding : 0) + adapter.dividerSpaceAfter + adapter.zoomMargin
+                when: adapter.slot !== null && !adapter.inLane && (atEnd || adapter.hasDividerAfter || adapter.zoomMargin > 0)
             }
         }
     }

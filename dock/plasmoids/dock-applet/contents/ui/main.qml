@@ -156,8 +156,13 @@ PlasmoidItem {
         ? Plasmoid.configuration.zoomAnimationType
         : 0
 
-    property int hoveredTaskIndex: -1
-    property real continuousHoverPosition: -1.0
+    // 放大坐标按屏幕上的图标顺序计算，不改变任务行号、快捷键或拖放顺序。
+    readonly property var zoomItems: panelWidgets.zoomItems
+    property Item hoveredIcon: null
+    property real hoverOffset: 0
+    readonly property int hoveredIconIndex: zoomItems.indexOf(hoveredIcon)
+    readonly property real continuousHoverPosition: hoveredIconIndex + hoverOffset
+    property bool hoverActive: false
     property real dockHoverProgress: 0.0
 
     SpringAnimation {
@@ -177,19 +182,23 @@ PlasmoidItem {
         easing.type: Easing.OutCubic
     }
 
-    Behavior on dockHoverProgress {
-        animation: tasks.zoomAnimationType === 1 ? dockSmoothAnim : dockSpringAnim
+    // Behavior 的动画不能在运行时替换。只在进出 Dock 时启动，图标之间移动不重播。
+    onHoverActiveChanged: {
+        dockSpringAnim.stop();
+        dockSmoothAnim.stop();
+        const animation = zoomAnimationType === 1 ? dockSmoothAnim : dockSpringAnim;
+        animation.to = hoverActive ? 1 : 0;
+        animation.start();
     }
 
     onDockHoverProgressChanged: {
-        if (dockHoverProgress <= 0.0) {
-            continuousHoverPosition = -1.0;
-            hoveredTaskIndex = -1;
+        if (!hoverActive && dockHoverProgress <= 0.0) {
+            hoveredIcon = null;
         }
     }
 
     function magnificationFactorForIndex(index: int): real {
-        if (!zoomEnabled || dragSource || panelWidgets.draggedSlot || dockHoverProgress <= 0.0 || continuousHoverPosition < -0.5) {
+        if (!zoomEnabled || editingPanel || dragSource || panelWidgets.draggedSlot || dockHoverProgress <= 0.0 || hoveredIconIndex < 0) {
             return 0.0;
         }
         const dist = Math.abs(index - continuousHoverPosition);
@@ -207,28 +216,21 @@ PlasmoidItem {
     Timer {
         id: resetHoverTimer
         interval: 140
-        onTriggered: {
-            tasks.dockHoverProgress = 0.0;
-        }
+        onTriggered: tasks.hoverActive = false
     }
 
-    function setHoverPosition(index: int, offsetRatio: real): void {
-        if (editingPanel || dragSource || panelWidgets.draggedSlot) {
+    function setHoverPosition(item: Item, offsetRatio: real): void {
+        if (!zoomEnabled || editingPanel || dragSource || panelWidgets.draggedSlot) {
             return;
         }
         resetHoverTimer.stop();
-        tasks.dockHoverProgress = 1.0;
-        hoveredTaskIndex = index;
-        const clampedOffset = Math.max(-0.5, Math.min(0.5, offsetRatio));
-        continuousHoverPosition = index + clampedOffset;
+        hoveredIcon = item;
+        hoverOffset = Math.max(-0.5, Math.min(0.5, offsetRatio));
+        hoverActive = true;
     }
 
-    function setHoveredTask(index: int): void {
-        setHoverPosition(index, 0.0);
-    }
-
-    function clearHoveredTask(index: int): void {
-        if (hoveredTaskIndex === index) {
+    function clearHoverPosition(item: Item): void {
+        if (hoveredIcon === item) {
             resetHoverTimer.restart();
         }
     }
@@ -482,13 +484,13 @@ PlasmoidItem {
         onEditingChanged: {
             if (editing) {
                 resetHoverTimer.stop();
-                tasks.dockHoverProgress = 0;
+                tasks.hoverActive = false;
             }
         }
         onDraggedSlotChanged: {
             if (draggedSlot) {
                 resetHoverTimer.stop();
-                tasks.dockHoverProgress = 0;
+                tasks.hoverActive = false;
             }
         }
     }
@@ -620,7 +622,7 @@ PlasmoidItem {
             tasksModel.syncLaunchers();
         } else {
             resetHoverTimer.stop();
-            dockHoverProgress = 0;
+            hoverActive = false;
         }
     }
 

@@ -33,25 +33,7 @@ PlasmaCore.ToolTipArea {
     // 为让垂直面板自下而上排列，任务管理器旋转了 180 度（见 main.qml）。任务也随之旋转，因此在此反向旋转恢复朝向。
     rotation: Plasmoid.configuration.reverseMode && (tasksRoot ? tasksRoot.vertical : false) ? 180 : 0
 
-    readonly property real targetZoomFactor: (!inPopup && tasksRoot) ? tasksRoot.magnificationFactorForIndex(index) : 0.0
-    readonly property real zoomFactor: targetZoomFactor
-
-    readonly property real maxElevatedReach: {
-        if (!tasksRoot) return 60;
-        const extraIconHeight = Math.ceil(tasksRoot.iconSize * ((tasksRoot.zoomMultiplier || 1.5) - 1.0));
-        const lift = tasksRoot.hoverElevation !== undefined ? tasksRoot.hoverElevation : 12;
-        return extraIconHeight + lift + 16;
-    }
-
-    readonly property bool isTaskHovered: (!inPopup && (containsMouse || (taskHoverHandler && taskHoverHandler.hovered)))
-
-    readonly property real effectiveZoom: Math.max(0.0, Math.min(1.0, zoomFactor))
-    readonly property real appliedZoom: effectiveZoom * (tasksRoot?.hoverScale ?? 1)
-    readonly property real currentScale: 1.0 + ((tasksRoot ? tasksRoot.zoomMultiplier : 1.5) - 1.0) * appliedZoom
-    readonly property real currentHoverLift: (tasksRoot ? tasksRoot.hoverElevation : 12) * appliedZoom
-    readonly property real extraSpan: (tasksRoot && !inPopup)
-        ? (tasksRoot.iconSize * (currentScale - 1.0) + (tasksRoot.iconSpacing * 0.5) * appliedZoom)
-        : 0.0
+    readonly property bool isTaskHovered: hoverHitBox.hovered
 
     readonly property bool isPinned: Boolean(model?.IsLauncher || model?.HasLauncher)
     readonly property bool shownInDock: inPopup || tasksRoot.showUnpinnedApps || isPinned
@@ -63,7 +45,7 @@ PlasmaCore.ToolTipArea {
     readonly property bool dividerOnRight: isDividerTask && !tasksRoot.vertical
         && tasksRoot.shouldBeMirrored(Plasmoid.configuration.reverseMode, Application.layoutDirection, false)
 
-    z: inPopup ? 0 : Math.round(effectiveZoom * 100)
+    z: Math.round(hoverHitBox.factor * 100)
 
     implicitHeight: inPopup
                     ? LayoutMetrics.preferredHeightInPopup()
@@ -80,8 +62,8 @@ PlasmaCore.ToolTipArea {
     readonly property int flowIndex: inPopup ? -1 : tasksRoot.flowItems.indexOf(task)
     Layout.column: tasksRoot.vertical || flowIndex < 0 ? 0 : flowIndex
     Layout.row: !tasksRoot.vertical || flowIndex < 0 ? 0 : flowIndex
-    Layout.preferredWidth: implicitWidth + (!tasksRoot.vertical ? (extraSpan + dividerOffset) : 0)
-    Layout.preferredHeight: implicitHeight + (tasksRoot.vertical ? (extraSpan + dividerOffset) : 0)
+    Layout.preferredWidth: implicitWidth + (!tasksRoot.vertical ? (hoverHitBox.extraSpan + dividerOffset) : 0)
+    Layout.preferredHeight: implicitHeight + (tasksRoot.vertical ? (hoverHitBox.extraSpan + dividerOffset) : 0)
     Layout.minimumWidth: Layout.preferredWidth
     Layout.minimumHeight: Layout.preferredHeight
     Layout.maximumWidth: Layout.preferredWidth
@@ -181,7 +163,7 @@ PlasmaCore.ToolTipArea {
         if (!completed) {
             return;
         }
-        if (tasksRoot && tasksRoot.zoomEnabled && (tasksRoot.hoveredTaskIndex >= 0 || tasksRoot.dockHoverProgress > 0 || zoomFactor > 0)) {
+        if (hoverHitBox.zoomActive) {
             if (moveAnim.running) {
                 moveAnim.stop();
                 translateTransform.x = 0;
@@ -202,7 +184,7 @@ PlasmaCore.ToolTipArea {
         if (!completed) {
             return;
         }
-        if (tasksRoot && tasksRoot.zoomEnabled && (tasksRoot.hoveredTaskIndex >= 0 || tasksRoot.dockHoverProgress > 0 || zoomFactor > 0)) {
+        if (hoverHitBox.zoomActive) {
             if (moveAnim.running) {
                 moveAnim.stop();
                 translateTransform.y = 0;
@@ -320,43 +302,13 @@ PlasmaCore.ToolTipArea {
         }
     }
 
-    readonly property int halfSpacing: Math.ceil((tasksRoot ? tasksRoot.iconSpacing : 4) / 2)
-
-    function reportContinuousHover(pos: point): void {
-        if (!tasksRoot || !tasksRoot.zoomEnabled) {
-            return;
-        }
-        const isVert = tasksRoot.vertical;
-        const totalSpan = isVert ? task.height : task.width;
-        const divOffset = task.dividerOffset || 0;
-        const iconSpan = Math.max(1, totalSpan - divOffset);
-        const rawCoord = (isVert ? pos.y : pos.x) - halfSpacing;
-        const iconCoord = rawCoord - (dividerOnRight ? 0 : divOffset);
-        let ratio = (iconCoord - (iconSpan / 2)) / iconSpan;
-
-        const mirrored = tasksRoot.shouldBeMirrored(Plasmoid.configuration.reverseMode, Application.layoutDirection, isVert);
-        if (mirrored) {
-            ratio = -ratio;
-        }
-
-        tasksRoot.setHoverPosition(index, ratio);
-    }
-
     onIsTaskHoveredChanged: {
         if (isTaskHovered) {
             hoverToolTipTimer.restart();
-            if (taskHoverHandler && taskHoverHandler.hovered) {
-                reportContinuousHover(taskHoverHandler.point.position);
-            } else if (tasksRoot) {
-                tasksRoot.setHoveredTask(index);
-            }
         } else {
             hoverToolTipTimer.stop();
             task.hideToolTip();
             tasksRoot.toolTipOpenedByClick = null;
-            if (tasksRoot) {
-                tasksRoot.clearHoveredTask(index);
-            }
         }
     }
 
@@ -575,41 +527,14 @@ PlasmaCore.ToolTipArea {
         }
     }
 
-    Item {
+    DockIconHover {
         id: hoverHitBox
-
-        anchors {
-            left: !tasksRoot.vertical ? parent.left : (tasksRoot.effectiveLocation === PlasmaCore.Types.LeftEdge ? parent.left : undefined)
-            right: !tasksRoot.vertical ? parent.right : (tasksRoot.effectiveLocation === PlasmaCore.Types.RightEdge ? parent.right : undefined)
-            top: tasksRoot.vertical ? parent.top : (tasksRoot.effectiveLocation === PlasmaCore.Types.TopEdge ? parent.top : undefined)
-            bottom: tasksRoot.vertical ? parent.bottom : (tasksRoot.effectiveLocation !== PlasmaCore.Types.TopEdge ? parent.bottom : undefined)
-
-            topMargin: tasksRoot.vertical
-                ? -task.halfSpacing
-                : ((tasksRoot.effectiveLocation === PlasmaCore.Types.TopEdge) ? -(tasksRoot ? tasksRoot.verticalPadding : 8) : 0)
-            bottomMargin: tasksRoot.vertical
-                ? -task.halfSpacing
-                : ((tasksRoot.effectiveLocation !== PlasmaCore.Types.TopEdge) ? -(tasksRoot ? tasksRoot.verticalPadding : 8) : 0)
-            leftMargin: !tasksRoot.vertical
-                ? -task.halfSpacing
-                : ((tasksRoot.effectiveLocation === PlasmaCore.Types.LeftEdge) ? -(tasksRoot ? tasksRoot.horizontalPadding : 8) : 0)
-            rightMargin: !tasksRoot.vertical
-                ? -task.halfSpacing
-                : ((tasksRoot.effectiveLocation === PlasmaCore.Types.RightEdge) ? -(tasksRoot ? tasksRoot.horizontalPadding : 8) : 0)
-        }
-
-        width: tasksRoot.vertical ? (parent.width + (tasksRoot ? tasksRoot.horizontalPadding : 8) + task.maxElevatedReach) : (parent.width + task.halfSpacing * 2)
-        height: !tasksRoot.vertical ? (parent.height + (tasksRoot ? tasksRoot.verticalPadding : 8) + task.maxElevatedReach) : (parent.height + task.halfSpacing * 2)
-
-        HoverHandler {
-            id: taskHoverHandler
-            enabled: !task.inPopup
-            onPointChanged: {
-                if (hovered && tasksRoot && tasksRoot.zoomEnabled) {
-                    task.reportContinuousHover(point.position);
-                }
-            }
-        }
+        dock: task.tasksRoot
+        iconItem: task
+        enabled: !task.inPopup
+        containsMouse: task.containsMouse
+        dividerBefore: task.dividerOnRight ? 0 : task.dividerOffset
+        dividerAfter: task.dividerOnRight ? task.dividerOffset : 0
 
         TapHandler {
             acceptedButtons: Qt.LeftButton
@@ -780,7 +705,7 @@ PlasmaCore.ToolTipArea {
             if (task.inPopup) {
                 return Math.max(Kirigami.Units.iconSizes.sizeForLabels, Kirigami.Units.iconSizes.medium);
             }
-            return standalone ? Math.round(tasksRoot.iconSize * task.currentScale) : tasksRoot.iconSize;
+            return standalone ? hoverHitBox.iconSize : tasksRoot.iconSize;
         }
         height: width
 
@@ -822,8 +747,8 @@ PlasmaCore.ToolTipArea {
             },
             Translate {
                 id: hoverTranslate
-                x: tasksRoot.vertical ? (tasksRoot.effectiveLocation === PlasmaCore.Types.LeftEdge ? task.currentHoverLift : -task.currentHoverLift) : 0
-                y: !tasksRoot.vertical ? (tasksRoot.effectiveLocation === PlasmaCore.Types.TopEdge ? task.currentHoverLift : -task.currentHoverLift) : 0
+                x: hoverHitBox.liftX
+                y: hoverHitBox.liftY
             }
         ]
     }
@@ -847,8 +772,8 @@ PlasmaCore.ToolTipArea {
     // Share the available space with the enlarged icon when the two animations overlap.
     // 弹跳和悬停同时发生时，与放大的图标共用窗口内剩余的空间。
     readonly property real visibleBounceOffset: {
-        const enlarged = Math.round(tasksRoot.iconSize * currentScale) - tasksRoot.iconSize;
-        const limit = Math.max(0, tasksRoot.inwardAnimationRoom - enlarged - currentHoverLift);
+        const enlarged = hoverHitBox.iconSize - tasksRoot.iconSize;
+        const limit = Math.max(0, tasksRoot.inwardAnimationRoom - enlarged - hoverHitBox.lift);
         const direction = tasksRoot.effectiveLocation === PlasmaCore.Types.TopEdge
             || tasksRoot.effectiveLocation === PlasmaCore.Types.LeftEdge ? 1 : -1;
         return direction * Math.min(bounceTravel, limit);

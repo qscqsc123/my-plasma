@@ -82,8 +82,9 @@ PlasmoidItem {
             favoritesModel.initForClient("org.kde.plasma.kicker.favorites.instance-" + Plasmoid.id)
 
             if (!Plasmoid.configuration.favoritesPortedToKAstats) {
-                if (favoritesModel.count < 1) {
-                    favoritesModel.portOldFavorites(Plasmoid.configuration.favoriteApps);
+                const oldFavorites = Plasmoid.configuration.favoriteApps;
+                if (favoritesModel.count < 1 && oldFavorites?.length) {
+                    favoritesModel.portOldFavorites(oldFavorites);
                 }
                 Plasmoid.configuration.favoritesPortedToKAstats = true;
             }
